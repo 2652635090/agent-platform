@@ -170,7 +170,7 @@
 </div>
 
 <!-- 应用布局 -->
-<div id="appView" class="layout hidden">
+<div id="appView" class="app-view hidden">
   <header class="topbar">
     <button id="btnMenu" class="btn icon-btn menu-btn" title="智能体列表">☰</button>
     <div class="brand topbar-brand" id="btnBackHome" title="返回首页"><span class="brand-ico">💜</span> 星伴</div>
@@ -181,7 +181,8 @@
   </header>
   <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
 
-  <aside id="sidebar" class="sidebar">
+  <div class="app-body">
+    <aside id="sidebar" class="sidebar">
     <div class="sidebar-head">
       <span>我的陪伴</span>
       <button id="btnNewAgent" class="btn primary small">＋ 新建</button>
@@ -237,7 +238,8 @@
       <p>选择左侧的陪伴，或点击「新建」<br>从内置人设中打造属于你的 TA。</p>
       <button id="btnEmptyNew" class="btn primary">新建陪伴</button>
     </div>
-  </main>
+    </main>
+  </div>
 </div>
 
 <!-- 智能体编辑器 -->

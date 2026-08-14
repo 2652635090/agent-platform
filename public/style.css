@@ -202,7 +202,8 @@ a:hover { opacity: .85; }
 .tab-pane.active { display: block; }
 
 /* ---------- topbar / layout ---------- */
-.layout { display: flex; height: 100vh; overflow: hidden; }
+.app-view { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.app-body { flex: 1; display: flex; min-height: 0; }
 .topbar {
   display: flex;
   align-items: center;
@@ -246,7 +247,7 @@ a:hover { opacity: .85; }
 .api-status.ok { background: var(--mint-soft); color: var(--purple); border-color: var(--mint); }
 .api-status.err { background: var(--coral-soft); color: var(--ink); border-color: var(--coral); }
 
-.layout { flex: 1; min-height: 0; }
+.app-body { flex: 1; display: flex; min-height: 0; }
 .sidebar {
   width: 270px;
   background: var(--cream);
