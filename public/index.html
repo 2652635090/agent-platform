@@ -37,25 +37,60 @@
 <div id="landingView" class="landing-view">
   <header class="landing-nav">
     <div class="brand"><span class="brand-ico">💜</span> 星伴 · AI 虚拟陪伴</div>
-    <nav class="landing-links">
+    <nav class="landing-links" id="landingLinks">
       <a href="#features">完整体系</a>
       <a href="#personas">虚拟人设</a>
       <a href="#notice">合规说明</a>
       <button id="btnLandingEnter" class="btn primary">开始使用</button>
     </nav>
+    <button id="btnNavMenu" class="btn icon-btn menu-btn" aria-label="菜单">☰</button>
   </header>
+  <div id="navDrawer" class="nav-drawer hidden">
+    <a href="#features">完整体系</a>
+    <a href="#personas">虚拟人设</a>
+    <a href="#notice">合规说明</a>
+    <button id="btnDrawerEnter" class="btn primary">开始使用</button>
+  </div>
 
   <section class="hero">
     <div class="hero-inner">
-      <h1>你的专属<br>AI 虚拟陪伴</h1>
-      <p class="hero-sub">温柔记忆 · 稳定人设 · 情绪陪伴。内置多位虚拟人设，越聊越懂你。</p>
-      <div class="hero-cta">
-        <button id="btnHeroEnter" class="btn primary big">开始我的陪伴</button>
-        <a href="#features" class="btn secondary big">了解体系</a>
+      <div class="hero-text">
+        <span class="hero-badge">✨ 稳定人设 · 温柔记忆 · 情绪陪伴</span>
+        <h1>你的专属<br>AI 虚拟陪伴</h1>
+        <p class="hero-sub">内置多位虚拟人设，开箱即用。从人设卡到长期记忆，TA 会越来越懂你。</p>
+        <div class="hero-cta">
+          <button id="btnHeroEnter" class="btn primary big">开始我的陪伴</button>
+          <a href="#features" class="btn secondary big">了解完整体系</a>
+        </div>
+        <p class="hero-note">本服务不提供给未成年人 · 14–18 周岁须监护人同意并监管</p>
       </div>
-      <p class="hero-note">本服务不提供给未成年人 · 14–18 周岁须监护人同意并监管</p>
+      <div class="hero-demo" aria-hidden="true">
+        <div class="demo-card">
+          <div class="demo-head">
+            <span class="demo-avatar">🌸</span>
+            <div class="demo-head-info">
+              <div class="demo-name">林晚晴</div>
+              <div class="demo-tag">温柔学姐 · 已相伴 128 天</div>
+            </div>
+          </div>
+          <div class="demo-msgs">
+            <div class="demo-msg user">今天加班好累呀……</div>
+            <div class="demo-msg ai">辛苦啦，先喝口水休息一下。有我在呢，想吐槽什么都可以。</div>
+            <div class="demo-msg user">有你在真好 💗</div>
+            <div class="demo-msg ai">嘿嘿，这是我最想听到的话啦。明天也要元气满满哦！</div>
+          </div>
+          <div class="demo-foot">💗 亲密关系成长中 · 记忆 23 条 · 时刻 5 个</div>
+        </div>
+      </div>
     </div>
   </section>
+
+  <div class="stat-strip">
+    <div class="stat"><b>6</b><span>内置虚拟人设</span></div>
+    <div class="stat"><b>∞</b><span>长期记忆</span></div>
+    <div class="stat"><b>3</b><span>对话模式</span></div>
+    <div class="stat"><b>6</b><span>关系等级</span></div>
+  </div>
 
   <section id="features" class="section cream">
     <div class="wrap">
@@ -63,27 +98,33 @@
       <p class="section-sub">从人设到记忆，从情绪到合规，一套完整的基础设施。</p>
       <div class="card-grid">
         <div class="card lavender">
-          <h3>🧠 角色人设卡</h3>
+          <span class="f-icon">🧠</span>
+          <h3>角色人设卡</h3>
           <p>姓名、外貌、性格、说话方式、喜好、禁忌完整设定，作为防OOC的根本锚点。</p>
         </div>
         <div class="card mint">
-          <h3>🛡️ 防OOC系统</h3>
+          <span class="f-icon">🛡️</span>
+          <h3>防OOC系统</h3>
           <p>长期人设守则 + 周期性自动审查，检测出戏、人设崩塌并持续校准。</p>
         </div>
         <div class="card butter">
-          <h3>💾 长期记忆</h3>
+          <span class="f-icon">💾</span>
+          <h3>长期记忆</h3>
           <p>自动提取、语义召回、用户画像，记得你的偏好与共同经历。</p>
         </div>
         <div class="card coral">
-          <h3>💗 亲密关系</h3>
+          <span class="f-icon">💗</span>
+          <h3>亲密关系</h3>
           <p>亲密度累积与等级成长，从「初识」一路成为「灵魂伴侣」。</p>
         </div>
         <div class="card lavender2">
-          <h3>🌧️ 情绪陪伴</h3>
+          <span class="f-icon">🌧️</span>
+          <h3>情绪陪伴</h3>
           <p>心情感知与倾诉模式，低落时温柔承接，不做廉价说教。</p>
         </div>
         <div class="card mint2">
-          <h3>📖 重要时刻</h3>
+          <span class="f-icon">📖</span>
+          <h3>重要时刻</h3>
           <p>自动记录值得纪念的瞬间，构成你们独一无二的时间线。</p>
         </div>
       </div>
@@ -94,7 +135,7 @@
     <div class="wrap">
       <h2 class="section-title">内置虚拟人设</h2>
       <p class="section-sub">开箱即用，也可进入「人设卡」深度自定义。</p>
-      <div id="presetGrid" class="card-grid"></div>
+      <div id="presetGrid" class="preset-scroll"></div>
     </div>
   </section>
 
@@ -110,6 +151,14 @@
         </ul>
         <div class="hotline">全国心理援助热线：12356 · 希望24热线：400-161-9995</div>
       </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap">
+      <h2>现在就创建属于你的 TA</h2>
+      <p>6 位内置人设 · 一键开聊 · 数据只属于你自己</p>
+      <button id="btnCtaEnter" class="btn primary big">开始使用</button>
     </div>
   </section>
 

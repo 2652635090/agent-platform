@@ -162,9 +162,20 @@
     window.addEventListener('resize', () => { if (!isMobile()) closeSidebar(); });
 
     // landing / app
-    $('btnLandingEnter').onclick = () => { if (getConsent()) enterApp(); else openConsent(); };
-    $('btnHeroEnter').onclick = () => { if (getConsent()) enterApp(); else openConsent(); };
+    const enterFlow = () => { if (getConsent()) enterApp(); else openConsent(); };
+    $('btnLandingEnter').onclick = enterFlow;
+    $('btnHeroEnter').onclick = enterFlow;
+    $('btnCtaEnter').onclick = enterFlow;
+    $('btnDrawerEnter').onclick = enterFlow;
     $('btnBackHome').onclick = goHome;
+
+    // landing mobile nav
+    const closeDrawer = () => { $('navDrawer').classList.add('hidden'); $('btnNavMenu').textContent = '☰'; };
+    $('btnNavMenu').onclick = () => {
+      const open = $('navDrawer').classList.toggle('hidden') === false;
+      $('btnNavMenu').textContent = open ? '×' : '☰';
+    };
+    $('navDrawer').querySelectorAll('a').forEach(a => a.onclick = closeDrawer);
 
     // consent
     document.querySelectorAll('input[name="ageGroup"]').forEach(r => r.onchange = updateConsentEnter);
