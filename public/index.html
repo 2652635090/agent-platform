@@ -22,7 +22,7 @@
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-head">
       <span>我的智能体</span>
-      <button id="btnNewAgent" class="btn small primary">＋ 新建</button>
+      <button id="btnNewAgent" class="btn small lime">＋ 新建</button>
     </div>
     <ul id="agentList" class="agent-list"></ul>
     <div class="sidebar-foot">记忆 · 人格 · 知识库 · 全部本地存储</div>
@@ -39,6 +39,29 @@
         <div class="chat-head-actions">
           <button id="btnEditAgent" class="btn small">✏️ 编辑</button>
           <button id="btnClearChat" class="btn small danger">清空对话</button>
+        </div>
+      </div>
+      <div id="companionBar" class="companion-bar hidden">
+        <div class="comp-row">
+          <span class="rel-badge" id="relBadge" title="关系等级">👋 初识</span>
+          <div class="rel-progress-wrap">
+            <div class="rel-progress"><div id="relProgressFill" class="rel-progress-fill"></div></div>
+            <span class="rel-next" id="relNext"></span>
+          </div>
+          <span class="comp-mood" id="compMood" title="TA 的心情">😊</span>
+          <div class="flex-spacer"></div>
+          <button id="btnMoments" class="btn small sky">📖 时刻簿</button>
+        </div>
+        <div class="comp-row">
+          <div class="mode-switch" id="modeSwitch" title="对话模式">
+            <button class="mode-btn" data-mode="daily">💬 日常</button>
+            <button class="mode-btn" data-mode="vent">🌧️ 倾诉</button>
+            <button class="mode-btn" data-mode="roleplay">🎭 角色</button>
+          </div>
+          <div class="mood-picker">
+            <span class="mood-label">我的心情</span>
+            <div class="mood-chips" id="moodChips"></div>
+          </div>
         </div>
       </div>
       <div id="messages" class="messages"></div>
@@ -65,6 +88,7 @@
       <button class="tab active" data-tab="basic">基本信息</button>
       <button class="tab" data-tab="persona">人格系统</button>
       <button class="tab" data-tab="memory">记忆系统</button>
+      <button class="tab" data-tab="companion">陪伴设置</button>
       <button class="tab" data-tab="knowledge">知识库</button>
       <button class="tab" data-tab="model">模型参数</button>
     </div>
@@ -117,8 +141,18 @@
         <ul id="memList" class="item-list"></ul>
         <div class="inline-row">
           <input id="eNewMem" type="text" placeholder="输入要记住的内容...">
-          <button id="btnAddMem" class="btn small primary">添加记忆</button>
+          <button id="btnAddMem" class="btn small sky">添加记忆</button>
         </div>
+      </div>
+      <!-- 陪伴设置 -->
+      <div class="tab-pane" data-pane="companion">
+        <p class="hint">虚拟陪伴设置：让 TA 像真实的亲密伙伴一样记得你、称呼你、主动问候你。</p>
+        <label>对你的昵称（TA 怎么叫你） <input id="eNick" type="text" placeholder="如：小宝贝 / 主人"></label>
+        <label>你希望怎么称呼 TA <input id="eCallMe" type="text" placeholder="如：小蓝 / 阿寻"></label>
+        <label class="checkbox"><input type="checkbox" id="eGreeting"> 每天主动问候（早安 / 午安 / 晚安）</label>
+        <label class="checkbox"><input type="checkbox" id="eMoments"> 自动记录重要时刻到时刻簿</label>
+        <div class="sub-head">时刻簿 <span class="muted">（共 <span id="eMomentCount">0</span> 个时刻）</span></div>
+        <ul id="eMomentList" class="item-list"></ul>
       </div>
       <!-- 知识库 -->
       <div class="tab-pane" data-pane="knowledge">
@@ -128,7 +162,7 @@
           <input id="eNewKbTitle" type="text" placeholder="标题（可选）">
         </div>
         <textarea id="eNewKbContent" rows="3" placeholder="粘贴知识内容..."></textarea>
-        <button id="btnAddKb" class="btn small primary">添加资料</button>
+        <button id="btnAddKb" class="btn small sky">添加资料</button>
       </div>
       <!-- 模型 -->
       <div class="tab-pane" data-pane="model">
@@ -143,6 +177,28 @@
       <span class="flex-spacer"></span>
       <button class="btn" data-close="editorModal">取消</button>
       <button id="btnSaveAgent" class="btn primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 时刻簿 -->
+<div id="momentsModal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>📖 重要时刻</h3>
+      <button class="modal-close" data-close="momentsModal">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint">你们之间值得纪念的瞬间，会自动记录，也可以手动添加。</p>
+      <ul id="momentsList" class="item-list"></ul>
+      <div class="inline-row">
+        <input id="newMoment" type="text" placeholder="记录一个值得纪念的时刻...">
+        <button id="btnAddMoment" class="btn small lime">记录</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="flex-spacer"></span>
+      <button class="btn" data-close="momentsModal">关闭</button>
     </div>
   </div>
 </div>

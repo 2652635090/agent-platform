@@ -6,6 +6,13 @@
 
 ## ✨ 功能特性
 
+- **AI 虚拟陪伴系统**：面向情感陪伴场景
+  - **关系系统**：亲密度累计，等级从「初识」一路成长为「灵魂伴侣」，随互动自动升级
+  - **情绪系统**：AI 心情实时变化（开心/温暖/俏皮/想你/治愈…），自动感知并回应你的情绪；你也可手动标记心情，低落时 TA 会温柔陪伴
+  - **对话模式**：日常聊天 / 倾诉树洞 / 角色扮演 一键切换
+  - **重要时刻簿**：自动记录值得纪念的瞬间，支持手动添加与管理
+  - **主动问候**：每天按时间段（早安/午安/下午好/晚安）主动打招呼
+  - **用户画像**：自动记住你的昵称、偏好、生日等，随时间越来越懂你
 - **API 一键配置**：兼容 OpenAI / DeepSeek / Moonshot / 智谱 / Qwen 等所有 OpenAI 格式接口，填写 Base URL + API Key 即可
 - **人格系统**：6 种人格预设 + 6 项人格滑杆（创造力/详细程度/正式程度/共情/幽默/主动性）+ 性格特点/说话风格/职责/背景/规则/自定义系统提示词，完全自定义
 - **记忆系统**：
@@ -93,6 +100,12 @@ agent-platform/
 | POST | `/api/agents/:id/chat` | 流式对话（SSE） |
 | GET/POST | `/api/agents/:id/memories` | 记忆列表 / 添加 |
 | DELETE | `/api/agents/:id/memories/:mid` | 删除记忆 |
+| GET/POST | `/api/agents/:id/companion` | 陪伴状态（等级/情绪/模式/时刻） |
+| POST | `/api/agents/:id/mood` | 设置用户心情 |
+| POST | `/api/agents/:id/mode` | 切换对话模式 |
+| GET/POST | `/api/agents/:id/moments` | 时刻簿列表 / 记录时刻 |
+| DELETE | `/api/agents/:id/moments/:mid` | 删除时刻 |
+| POST | `/api/agents/:id/greeting` | 获取每日主动问候 |
 
 ## 🖥️ 部署到服务器
 

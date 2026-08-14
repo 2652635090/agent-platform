@@ -8,8 +8,20 @@
     currentAgentId: null,
     editing: null, // agent being edited (copy)
     isSending: false,
-    abortCtrl: null
+    abortCtrl: null,
+    companion: null
   };
+
+  const USER_MOODS = [
+    ['happy', '开心', '😄'],
+    ['fine', '还好', '🙂'],
+    ['tired', '疲惫', '😪'],
+    ['sad', '难过', '😢'],
+    ['anxious', '焦虑', '😰'],
+    ['angry', '生气', '😤'],
+    ['neutral', '平静', '😐']
+  ];
+  const MOMENT_TYPES = { milestone: '里程碑', shared: '共同', emotional: '动情' };
 
   const SLIDER_IDS = [
     ['eCreativity', 'eCreativityV'],
@@ -98,6 +110,47 @@
     // memory/kb list delegation
     $('memList').addEventListener('click', onMemListClick);
     $('kbList').addEventListener('click', onKbListClick);
+    $('eMomentList').addEventListener('click', e => {
+      const del = e.target.closest('.del');
+      if (!del || !state.editing || !state.editing.id) return;
+      if (!confirm('删除这个时刻？')) return;
+      api('/api/agents/' + state.editing.id + '/moments/' + del.dataset.id, { method: 'DELETE' })
+        .then(async () => {
+          state.editing = JSON.parse(JSON.stringify(await api('/api/agents/' + state.editing.id)));
+          fillEditor(state.editing);
+        })
+        .catch(err => alert('删除失败：' + err.message));
+    });
+
+    // companion
+    $('btnMoments').onclick = openMoments;
+    $('btnAddMoment').onclick = addMoment;
+    $('momentsList').addEventListener('click', e => {
+      const del = e.target.closest('.del');
+      if (!del) return;
+      if (!confirm('删除这个时刻？')) return;
+      api('/api/agents/' + state.currentAgentId + '/moments/' + del.dataset.id, { method: 'DELETE' })
+        .then(openMoments)
+        .catch(err => alert('删除失败：' + err.message));
+    });
+    $('modeSwitch').addEventListener('click', e => {
+      const b = e.target.closest('.mode-btn');
+      if (!b || !state.currentAgentId) return;
+      api('/api/agents/' + state.currentAgentId + '/mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: b.dataset.mode })
+      }).then(d => renderCompanion(d.companion)).catch(err => alert('切换模式失败：' + err.message));
+    });
+    $('moodChips').addEventListener('click', e => {
+      const b = e.target.closest('.mood-chip');
+      if (!b || !state.currentAgentId) return;
+      api('/api/agents/' + state.currentAgentId + '/mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mood: b.dataset.mood })
+      }).then(d => renderCompanion(d.companion)).catch(err => alert('设置心情失败：' + err.message));
+    });
 
     // model datalist suggestions
     document.querySelector('#editorModal').addEventListener('click', async e => {
@@ -130,7 +183,7 @@
     state.agents.forEach(a => {
       const li = document.createElement('li');
       li.className = 'agent-item' + (a.id === state.currentAgentId ? ' active' : '');
-      li.innerHTML = '<span class="avatar" style="background:none">' + esc(a.avatar || '🤖') + '</span><span class="ai-name">' + esc(a.name) + '</span>';
+      li.innerHTML = '<span class="ai-avatar">' + esc(a.avatar || '🤖') + '</span><span class="ai-name">' + esc(a.name) + '</span>';
       li.onclick = () => selectAgent(a.id);
       ul.appendChild(li);
     });
@@ -152,6 +205,94 @@
     $('emptyView').classList.add('hidden');
     const history = loadHistory(id);
     renderMessages(history);
+    loadCompanion(id);
+  }
+
+  /* ---------- companion ---------- */
+  async function loadCompanion(id) {
+    try {
+      const d = await api('/api/agents/' + id + '/companion');
+      renderCompanion(d.companion);
+    } catch (e) {}
+    checkGreeting(id);
+  }
+
+  async function checkGreeting(id) {
+    if (!id) id = state.currentAgentId;
+    try {
+      const d = await api('/api/agents/' + id + '/greeting', { method: 'POST' });
+      if (d.companion) renderCompanion(d.companion);
+      if (d.message) {
+        const history = loadHistory(id);
+        history.push({ role: 'assistant', content: d.message });
+        localStorage.setItem(storeKey(id), JSON.stringify(history));
+        appendMsg('assistant', d.message, false);
+      }
+    } catch (e) {}
+  }
+
+  function renderCompanion(comp) {
+    state.companion = comp;
+    if (!comp) { $('companionBar').classList.add('hidden'); return; }
+    $('companionBar').classList.remove('hidden');
+    $('relBadge').textContent = comp.level.emoji + ' ' + comp.level.name;
+    $('relBadge').title = '关系等级 · 亲密度 ' + comp.points + ' 点';
+    $('relProgressFill').style.width = comp.progress + '%';
+    $('relNext').textContent = comp.next ? ('下一级 ' + comp.next.name + ' · 亲密度 ' + comp.points) : ('已满级 · 亲密度 ' + comp.points);
+    $('compMood').textContent = comp.moodEmoji;
+    $('compMood').title = 'TA 的心情：' + comp.moodName;
+    document.querySelectorAll('#modeSwitch .mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === comp.mode));
+    const chips = $('moodChips');
+    chips.innerHTML = '';
+    USER_MOODS.forEach(([key, name, emoji]) => {
+      const b = document.createElement('button');
+      b.className = 'mood-chip' + (key === comp.userMood ? ' active' : '');
+      b.textContent = emoji + ' ' + name;
+      b.dataset.mood = key;
+      b.title = name;
+      chips.appendChild(b);
+    });
+  }
+
+  async function openMoments() {
+    try {
+      const d = await api('/api/agents/' + state.currentAgentId + '/companion');
+      renderCompanion(d.companion);
+      renderMoments(d.companion.moments || []);
+      $('momentsModal').classList.remove('hidden');
+    } catch (e) { alert('打开时刻簿失败：' + e.message); }
+  }
+
+  function renderMoments(moments) {
+    const ul = $('momentsList');
+    ul.innerHTML = '';
+    if (!moments.length) {
+      ul.innerHTML = '<li class="empty-item">还没有重要时刻，去和 TA 聊聊吧。</li>';
+      return;
+    }
+    moments.forEach(m => {
+      const li = document.createElement('li');
+      const type = MOMENT_TYPES[m.type] || '共同';
+      li.innerHTML = '<span class="moment-tag ' + esc(m.type || 'shared') + '">' + type + '</span>' +
+        '<span class="item-text">' + esc(m.text) + '</span>' +
+        '<span class="moment-date">' + esc((m.createdAt || '').slice(0, 10)) + '</span>' +
+        '<button class="del" data-id="' + m.id + '">×</button>';
+      ul.appendChild(li);
+    });
+  }
+
+  async function addMoment() {
+    const text = $('newMoment').value.trim();
+    if (!text) return;
+    try {
+      await api('/api/agents/' + state.currentAgentId + '/moments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, type: 'shared' })
+      });
+      $('newMoment').value = '';
+      openMoments();
+    } catch (e) { alert('记录失败：' + e.message); }
   }
 
   /* ---------- chat ---------- */
@@ -219,6 +360,7 @@
     const pending = appendPending();
     let reply = '';
     const memNotes = [];
+    let momentCount = 0;
 
     const agent = state.agents.find(a => a.id === state.currentAgentId);
 
@@ -259,6 +401,10 @@
             scrollBottom();
           } else if (ev === 'memory') {
             memNotes.push(obj.text);
+          } else if (ev === 'companion') {
+            renderCompanion(obj.companion);
+          } else if (ev === 'moment') {
+            momentCount++;
           } else if (ev === 'error') {
             throw new Error(obj.message || '未知错误');
           }
@@ -279,10 +425,13 @@
       pending.querySelector('.bubble').textContent = reply;
     }
     saveHistory();
-    if (memNotes.length) {
+    const notes = [];
+    if (memNotes.length) notes.push('🧠 记住了 ' + memNotes.length + ' 条');
+    if (momentCount) notes.push('📖 记录 ' + momentCount + ' 个时刻');
+    if (notes.length) {
       const note = document.createElement('div');
       note.className = 'mem-note';
-      note.textContent = '🧠 记住了 ' + memNotes.length + ' 条新记忆';
+      note.textContent = notes.join(' · ');
       note.onclick = () => { openEditor(state.agents.find(a => a.id === state.currentAgentId)); goToTab('memory'); };
       note.style.cursor = 'pointer';
       $('messages').appendChild(note);
@@ -310,6 +459,7 @@
         personality: { template: 'assistant', traits: '', speechStyle: '', goals: '', background: '', rules: '', extra: '', customSystemPrompt: '', sliders: { creativity: 0.5, verbosity: 0.5, formality: 0.4, empathy: 0.6, humor: 0.4, proactiveness: 0.5 } },
         memory: { enabled: true, autoExtract: true, maxContextMessages: 20, maxMemoriesInContext: 6, recallThreshold: 0.2 },
         knowledge: [],
+        companion: { userNickname: '', callMe: '', greetingEnabled: true, greetingTime: '08:00', momentsEnabled: true, moments: [] },
         model: '',
         temperature: 0.7,
         maxTokens: 2048
@@ -351,9 +501,30 @@
     $('eModel').value = a.model || '';
     $('eTemp').value = a.temperature ?? 0.7;
     $('eMaxTokens').value = a.maxTokens || 2048;
+    const c = a.companion || {};
+    $('eNick').value = c.userNickname || '';
+    $('eCallMe').value = c.callMe || '';
+    $('eGreeting').checked = c.greetingEnabled !== false;
+    $('eMoments').checked = c.momentsEnabled !== false;
+    renderEditorMoments(c.moments || []);
     renderMemories();
     renderKnowledge();
     fillModelSuggest('modelSuggest');
+  }
+
+  function renderEditorMoments(moments) {
+    $('eMomentCount').textContent = moments.length;
+    const ul = $('eMomentList');
+    ul.innerHTML = '';
+    if (!moments.length) return;
+    moments.slice().reverse().forEach(m => {
+      const li = document.createElement('li');
+      const type = MOMENT_TYPES[m.type] || '共同';
+      li.innerHTML = '<span class="moment-tag ' + esc(m.type || 'shared') + '">' + type + '</span>' +
+        '<span class="item-text">' + esc(m.text) + '</span>' +
+        '<button class="del" data-id="' + m.id + '">×</button>';
+      ul.appendChild(li);
+    });
   }
 
   function collectEditor() {
@@ -379,6 +550,11 @@
     e.model = $('eModel').value.trim();
     e.temperature = parseFloat($('eTemp').value) || 0.7;
     e.maxTokens = parseInt($('eMaxTokens').value) || 2048;
+    if (!e.companion) e.companion = {};
+    e.companion.userNickname = $('eNick').value.trim();
+    e.companion.callMe = $('eCallMe').value.trim();
+    e.companion.greetingEnabled = $('eGreeting').checked;
+    e.companion.momentsEnabled = $('eMoments').checked;
     return e;
   }
 

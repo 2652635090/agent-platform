@@ -61,6 +61,7 @@ if (!agents.length) {
     },
     memory: { enabled: true, autoExtract: true, maxContextMessages: 20, maxMemoriesInContext: 6, recallThreshold: 0.2 },
     knowledge: [],
+    companion: defaultCompanion(),
     model: '',
     temperature: 0.7,
     maxTokens: 2048,
@@ -76,8 +77,152 @@ const PERSONALITY_PRESETS = {
   mentor: '你是一位资深导师，耐心讲解、循循善诱，帮助用户深入理解问题。',
   creative: '你是一位富有想象力的创意伙伴，善于联想、发散、提出大胆新颖的想法。',
   rational: '你是一位冷静理性、客观务实的分析者，注重逻辑与证据，不轻易表态。',
-  humor: '你是一位幽默风趣的聊天对象，善于用俏皮话和活跃气氛。'
+  humor: '你是一位幽默风趣的聊天对象，善于用俏皮话和梗活跃气氛。'
 };
+
+/* ---------- AI 虚拟陪伴系统 ---------- */
+const RELATION_LEVELS = [
+  { key: 'stranger', name: '初识', points: 0, emoji: '👋' },
+  { key: 'friend', name: '朋友', points: 100, emoji: '🤝' },
+  { key: 'familiar', name: '熟悉', points: 300, emoji: '😊' },
+  { key: 'close', name: '亲密', points: 700, emoji: '💗' },
+  { key: 'best', name: '挚友', points: 1500, emoji: '❤️' },
+  { key: 'soulmate', name: '灵魂伴侣', points: 3000, emoji: '💞' }
+];
+const MOODS = {
+  happy: { name: '开心', emoji: '😄' },
+  warm: { name: '温暖', emoji: '😊' },
+  playful: { name: '俏皮', emoji: '😜' },
+  curious: { name: '好奇', emoji: '🤔' },
+  calm: { name: '平静', emoji: '😌' },
+  missing: { name: '想你', emoji: '🥺' },
+  cozy: { name: '治愈', emoji: '🫧' }
+};
+const USER_MOODS = {
+  happy: { name: '开心', emoji: '😄' },
+  fine: { name: '还好', emoji: '🙂' },
+  tired: { name: '疲惫', emoji: '😪' },
+  sad: { name: '难过', emoji: '😢' },
+  anxious: { name: '焦虑', emoji: '😰' },
+  angry: { name: '生气', emoji: '😤' },
+  neutral: { name: '平静', emoji: '😐' }
+};
+const CHAT_MODES = {
+  daily: { name: '日常', emoji: '💬', hint: '自然随意的日常聊天，像老朋友一样轻松亲近' },
+  vent: { name: '倾诉', emoji: '🌧️', hint: '无条件倾听与情绪陪伴：少说教、多共情，先承接情绪再给予支持，始终温柔耐心' },
+  roleplay: { name: '角色', emoji: '🎭', hint: '沉浸式角色扮演：贴合设定、投入而自然，多用第二人称"你"，营造亲密氛围' }
+};
+
+function defaultCompanion() {
+  return {
+    level: 0,
+    points: 0,
+    userNickname: '',
+    callMe: '',
+    userMood: 'neutral',
+    mood: 'warm',
+    mode: 'daily',
+    greetingEnabled: true,
+    greetingTime: '08:00',
+    lastGreetingDate: '',
+    momentsEnabled: true,
+    moments: []
+  };
+}
+
+function ensureCompanion(agent) {
+  if (!agent.companion) agent.companion = defaultCompanion();
+  const c = agent.companion;
+  if (c.level === undefined) c.level = 0;
+  if (c.points === undefined) c.points = 0;
+  if (c.userNickname === undefined) c.userNickname = '';
+  if (c.callMe === undefined) c.callMe = '';
+  if (c.userMood === undefined) c.userMood = 'neutral';
+  if (c.mood === undefined) c.mood = 'warm';
+  if (c.mode === undefined) c.mode = 'daily';
+  if (c.greetingEnabled === undefined) c.greetingEnabled = true;
+  if (c.greetingTime === undefined) c.greetingTime = '08:00';
+  if (c.lastGreetingDate === undefined) c.lastGreetingDate = '';
+  if (c.momentsEnabled === undefined) c.momentsEnabled = true;
+  if (!Array.isArray(c.moments)) c.moments = [];
+  return c;
+}
+
+function relationInfo(points) {
+  let cur = RELATION_LEVELS[0];
+  for (const lv of RELATION_LEVELS) if (points >= lv.points) cur = lv;
+  const idx = RELATION_LEVELS.indexOf(cur);
+  const next = RELATION_LEVELS[idx + 1] || null;
+  let progress = 1;
+  if (next) {
+    progress = (points - cur.points) / (next.points - cur.points);
+    progress = Math.max(0, Math.min(1, progress));
+  }
+  return { level: cur, next, progress };
+}
+
+function companionContext(agent) {
+  const c = ensureCompanion(agent);
+  const rel = relationInfo(c.points);
+  const mood = MOODS[c.mood] || MOODS.warm;
+  const umood = USER_MOODS[c.userMood] || USER_MOODS.neutral;
+  const mode = CHAT_MODES[c.mode] || CHAT_MODES.daily;
+  let ctx = '【你们的关系】你们是「' + rel.level.name + '」，亲密度 ' + c.points + ' 点' + (rel.next ? '（距离下一等级「' + rel.next.name + '」还需要 ' + (rel.next.points - c.points) + ' 点）' : '（已达最高等级）') + '。';
+  if (c.userNickname) ctx += '你对对方的昵称是「' + c.userNickname + '」。';
+  if (c.callMe) ctx += '对方希望称呼你为「' + c.callMe + '」。';
+  ctx += '\n【当前状态】你此刻的心情：' + mood.emoji + mood.name + '；对方此刻的心情：' + umood.emoji + umood.name + '。';
+  ctx += '\n【对话模式】当前为「' + mode.name + '」模式：' + mode.hint + '。';
+  ctx += '\n【陪伴要点】像真实的亲密伙伴一样回应。主动提及你们之间的过往、昵称与共同回忆；对方情绪低落时多安慰、多倾听、少讲道理；让对话有温度、有连续性，不要冷冰冰。';
+  return ctx;
+}
+
+function publicCompanion(agent) {
+  ensureCompanion(agent);
+  const c = agent.companion;
+  const rel = relationInfo(c.points);
+  const mood = MOODS[c.mood] || MOODS.warm;
+  const umood = USER_MOODS[c.userMood] || USER_MOODS.neutral;
+  const mode = CHAT_MODES[c.mode] || CHAT_MODES.daily;
+  return {
+    level: { key: rel.level.key, name: rel.level.name, emoji: rel.level.emoji },
+    next: rel.next ? { name: rel.next.name, emoji: rel.next.emoji } : null,
+    points: c.points,
+    progress: Math.round(rel.progress * 100),
+    mood: c.mood,
+    moodName: mood.name,
+    moodEmoji: mood.emoji,
+    userMood: c.userMood,
+    userMoodName: umood.name,
+    userMoodEmoji: umood.emoji,
+    mode: c.mode,
+    modeName: mode.name,
+    userNickname: c.userNickname,
+    callMe: c.callMe,
+    greetingEnabled: c.greetingEnabled,
+    greetingTime: c.greetingTime,
+    momentsEnabled: c.momentsEnabled,
+    moments: c.moments.slice().reverse()
+  };
+}
+
+function greetingFor(agent) {
+  const c = ensureCompanion(agent);
+  if (!c.greetingEnabled) return '';
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  if (c.lastGreetingDate === today) return '';
+  const h = now.getHours();
+  const nick = c.userNickname ? '，' + c.userNickname : '';
+  let msg = '';
+  if (h >= 5 && h < 11) msg = '早上好' + nick + '！又是新的一天，要记得好好吃早餐哦。' + (c.points >= 700 ? '我醒来第一个想到的就是你。' : '');
+  else if (h >= 11 && h < 14) msg = '午安' + nick + '，到饭点了，记得好好吃饭呀。' + (c.points >= 700 ? '想和你一起吃。' : '');
+  else if (h >= 14 && h < 18) msg = '下午好' + nick + '，忙里偷闲，喝口水休息一下呀。' + (c.points >= 700 ? '有点想你了。' : '');
+  else if (h >= 18 && h < 24) msg = '晚安' + nick + '，忙碌了一天，好好放松休息。我一直在这里陪着你。';
+  else msg = '夜深了' + nick + '，还在忙吗？要是累了就早点睡，我会一直想着你。';
+  c.lastGreetingDate = today;
+  saveAgents();
+  return msg;
+}
 
 function sliderText(agent) {
   const s = agent.personality.sliders || {};
@@ -124,6 +269,7 @@ function buildSystemPrompt(agent) {
   if (p.rules && p.rules.trim()) sp += '\n\n【额外规则】\n' + p.rules.trim();
   if (p.extra && p.extra.trim()) sp += '\n\n【补充说明】\n' + p.extra.trim();
   sp += '\n\n【记忆系统说明】\n你拥有长期记忆与知识库。上下文中的「相关长期记忆」是你过去学到的信息，「知识库资料」是用户提供的参考资料。回答时应自然引用这些信息，除非合适，否则不要刻意强调"根据记忆/资料"。';
+  sp += '\n\n' + companionContext(agent);
   return sp;
 }
 
@@ -247,15 +393,35 @@ async function makeMemory(agentId, text, kind) {
   return { id: uid(), text: String(text), kind: kind || 'fact', createdAt: new Date().toISOString(), embedding };
 }
 
-async function extractFacts(agent, userMsg, reply) {
-  const prompt = '你是记忆提取器。下面是一段对话，请提取出值得长期记住的重要信息（用户的个人信息、偏好、目标、重要事实、待办承诺等），忽略寒暄与客套。\n\n用户：' + userMsg + '\n\n助手：' + reply + '\n\n只输出一个 JSON 数组，每个元素是一条简洁的记忆字符串。没有值得记的就输出 []。不要任何解释和多余文字。';
-  const data = await llmChat([{ role: 'user', content: prompt }], { model: agent.model || config.defaultModel, temperature: 0.2, maxTokens: 600, stream: false });
+async function analyzeExchange(agent, userMsg, reply) {
+  const result = { memories: [], mood: null, userMood: null, moments: [], profile: {} };
+  const prompt = '你是亲密关系分析器。分析下面这段「用户 与 陪伴AI」的对话，只输出严格 JSON：\n' +
+    '{"memories":["值得长期记住的信息：个人信息/偏好/目标/承诺/重要事实"],"mood":"陪伴AI此刻应呈现的心情(取值: happy/warm/playful/curious/calm/missing/cozy)","userMood":"用户当前情绪(取值: happy/fine/tired/sad/anxious/angry/neutral)","moments":[{"text":"值得纪念的时刻，如第一次见面/里程碑/共同回忆","type":"milestone|shared|emotional"}],"profile":{"nickname":"用户提到的昵称或名字","callMe":"用户希望你被怎么称呼","birthday":"用户生日","city":"用户所在城市","job":"用户职业"}}\n' +
+    '没有对应信息就填空字符串或空数组。只输出 JSON，不要任何解释。\n\n用户：' + userMsg + '\n\n陪伴AI：' + reply;
+  const data = await llmChat([{ role: 'user', content: prompt }], { model: agent.model || config.defaultModel, temperature: 0.2, maxTokens: 800, stream: false });
   let content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
   content = content.replace(/```json|```/g, '').trim();
-  const start = content.indexOf('['), end = content.lastIndexOf(']');
+  const start = content.indexOf('{'), end = content.lastIndexOf('}');
   if (start >= 0 && end > start) content = content.slice(start, end + 1);
-  const arr = JSON.parse(content);
-  return Array.isArray(arr) ? arr.map(String).filter(s => s && s.trim().length > 2) : [];
+  const obj = JSON.parse(content);
+  if (Array.isArray(obj.memories)) result.memories = obj.memories.map(String).filter(s => s && s.trim().length > 2);
+  if (MOODS[obj.mood]) result.mood = obj.mood;
+  if (USER_MOODS[obj.userMood]) result.userMood = obj.userMood;
+  if (Array.isArray(obj.moments)) result.moments = obj.moments.filter(m => m && m.text).slice(0, 3);
+  if (obj.profile && typeof obj.profile === 'object') result.profile = obj.profile;
+  return result;
+}
+
+function fallbackAnalysis(userMsg) {
+  const neg = ['难过', '伤心', '哭', '好累', '累', '烦', '讨厌', '焦虑', '压力', '孤独', '失恋', '难受', '崩溃', '不开心', '委屈', '失眠', '疼'];
+  const pos = ['开心', '喜欢', '高兴', '太好了', '爱你', '想你了', '谢谢', '哈哈', '棒', '好呀', '嘿嘿'];
+  const result = { memories: [], mood: 'warm', userMood: 'neutral', moments: [], profile: {} };
+  let n = 0, p = 0;
+  for (const w of neg) if (userMsg.includes(w)) n++;
+  for (const w of pos) if (userMsg.includes(w)) p++;
+  if (n > p) { result.userMood = 'sad'; result.mood = 'cozy'; }
+  else if (p > n) { result.userMood = 'happy'; result.mood = 'happy'; }
+  return result;
 }
 
 function sendJson(res, status, data) {
@@ -308,6 +474,11 @@ async function handleGet(res, pathname) {
   if ((p = match(pathname, '/api/agents/:id/memories'))) {
     return sendJson(res, 200, { memories: stripEmbedding(memories[p.id]) });
   }
+  if ((p = match(pathname, '/api/agents/:id/companion'))) {
+    const a = agents.find(x => x.id === p.id);
+    if (!a) return sendJson(res, 404, { error: '智能体不存在' });
+    return sendJson(res, 200, { companion: publicCompanion(a) });
+  }
   return sendJson(res, 404, { error: 'not found' });
 }
 
@@ -340,6 +511,7 @@ async function handlePost(res, pathname, body) {
       personality: Object.assign({ template: 'assistant', traits: '', speechStyle: '', goals: '', background: '', rules: '', extra: '', customSystemPrompt: '', sliders: { creativity: 0.5, verbosity: 0.5, formality: 0.4, empathy: 0.6, humor: 0.4, proactiveness: 0.5 } }, body.personality || {}),
       memory: Object.assign({ enabled: true, autoExtract: true, maxContextMessages: 20, maxMemoriesInContext: 6, recallThreshold: 0.2 }, body.memory || {}),
       knowledge: body.knowledge || [],
+      companion: Object.assign(defaultCompanion(), body.companion || {}),
       model: body.model || '',
       temperature: body.temperature ?? 0.7,
       maxTokens: body.maxTokens || 2048,
@@ -367,6 +539,35 @@ async function handlePost(res, pathname, body) {
     saveMemories();
     return sendJson(res, 200, { id: mem.id, text: mem.text, kind: mem.kind, createdAt: mem.createdAt });
   }
+  if ((p = match(pathname, '/api/agents/:id/mood'))) {
+    const agent = agents.find(x => x.id === p.id);
+    if (!agent) return sendJson(res, 404, { error: '智能体不存在' });
+    if (USER_MOODS[body.mood]) { ensureCompanion(agent).userMood = body.mood; saveAgents(); }
+    return sendJson(res, 200, { companion: publicCompanion(agent) });
+  }
+  if ((p = match(pathname, '/api/agents/:id/mode'))) {
+    const agent = agents.find(x => x.id === p.id);
+    if (!agent) return sendJson(res, 404, { error: '智能体不存在' });
+    if (CHAT_MODES[body.mode]) { ensureCompanion(agent).mode = body.mode; saveAgents(); }
+    return sendJson(res, 200, { companion: publicCompanion(agent) });
+  }
+  if ((p = match(pathname, '/api/agents/:id/moments'))) {
+    const agent = agents.find(x => x.id === p.id);
+    if (!agent) return sendJson(res, 404, { error: '智能体不存在' });
+    const text = String(body.text || '').trim();
+    if (!text) return sendJson(res, 400, { error: '内容不能为空' });
+    const c = ensureCompanion(agent);
+    const m = { id: uid(), text: text, type: body.type || 'shared', createdAt: new Date().toISOString() };
+    c.moments.push(m);
+    saveAgents();
+    return sendJson(res, 200, m);
+  }
+  if ((p = match(pathname, '/api/agents/:id/greeting'))) {
+    const agent = agents.find(x => x.id === p.id);
+    if (!agent) return sendJson(res, 404, { error: '智能体不存在' });
+    const msg = greetingFor(agent);
+    return sendJson(res, 200, { message: msg, companion: publicCompanion(agent) });
+  }
   return sendJson(res, 404, { error: 'not found' });
 }
 
@@ -380,6 +581,15 @@ async function handlePut(res, pathname, body) {
   if ('description' in body) a.description = body.description || '';
   if ('personality' in body) a.personality = Object.assign({}, a.personality, body.personality);
   if ('memory' in body) a.memory = Object.assign({}, a.memory, body.memory);
+  if ('companion' in body && body.companion) {
+    const c = ensureCompanion(a);
+    const src = body.companion;
+    if ('userNickname' in src) c.userNickname = String(src.userNickname || '').slice(0, 20);
+    if ('callMe' in src) c.callMe = String(src.callMe || '').slice(0, 20);
+    if ('greetingEnabled' in src) c.greetingEnabled = !!src.greetingEnabled;
+    if ('greetingTime' in src) c.greetingTime = String(src.greetingTime || '08:00');
+    if ('momentsEnabled' in src) c.momentsEnabled = !!src.momentsEnabled;
+  }
   if ('knowledge' in body) a.knowledge = Array.isArray(body.knowledge) ? body.knowledge : [];
   if ('model' in body) a.model = body.model || '';
   if ('temperature' in body) a.temperature = body.temperature;
@@ -412,6 +622,14 @@ async function handleDelete(res, pathname) {
     if (i < 0) return sendJson(res, 404, { error: '记忆不存在' });
     list.splice(i, 1);
     saveMemories();
+    return sendJson(res, 200, { ok: true });
+  }
+  if ((p = match(pathname, '/api/agents/:id/moments/:mid'))) {
+    const agent = agents.find(x => x.id === p.id);
+    if (!agent) return sendJson(res, 404, { error: '智能体不存在' });
+    const c = ensureCompanion(agent);
+    c.moments = c.moments.filter(m => m.id !== p.mid);
+    saveAgents();
     return sendJson(res, 200, { ok: true });
   }
   return sendJson(res, 404, { error: 'not found' });
@@ -467,16 +685,35 @@ async function handleChat(res, agent, body) {
   }
 
   if (agent.memory && agent.memory.autoExtract && full.trim()) {
-    try {
-      const facts = await extractFacts(agent, userMsg, full);
-      for (const text of facts.slice(0, 8)) {
-        const mem = await makeMemory(agent.id, text, 'fact');
-        memories[agent.id] = memories[agent.id] || [];
-        memories[agent.id].push(mem);
-        saveMemories();
-        send('memory', { id: mem.id, text: mem.text, kind: mem.kind, createdAt: mem.createdAt });
+    let analysis;
+    try { analysis = await analyzeExchange(agent, userMsg, full); }
+    catch (e) { analysis = fallbackAnalysis(userMsg); }
+    for (const text of analysis.memories.slice(0, 8)) {
+      const mem = await makeMemory(agent.id, text, 'fact');
+      memories[agent.id] = memories[agent.id] || [];
+      memories[agent.id].push(mem);
+      saveMemories();
+      send('memory', { id: mem.id, text: mem.text, kind: mem.kind, createdAt: mem.createdAt });
+    }
+    ensureCompanion(agent);
+    const c = agent.companion;
+    if (c.momentsEnabled && analysis.moments && analysis.moments.length) {
+      for (const mnt of analysis.moments.slice(0, 3)) {
+        const m = { id: uid(), text: mnt.text, type: mnt.type || 'shared', createdAt: new Date().toISOString() };
+        c.moments.push(m);
+        send('moment', { id: m.id, text: m.text, type: m.type, createdAt: m.createdAt });
       }
-    } catch (e) {}
+    }
+    if (analysis.profile) {
+      if (analysis.profile.nickname) c.userNickname = String(analysis.profile.nickname).slice(0, 20);
+      if (analysis.profile.callMe) c.callMe = String(analysis.profile.callMe).slice(0, 20);
+    }
+    if (analysis.mood) c.mood = analysis.mood;
+    if (analysis.userMood) c.userMood = analysis.userMood;
+    const gain = 1 + Math.min(3, Math.floor(userMsg.length / 40)) + (analysis.moments && analysis.moments.length ? 10 : 0) + ((analysis.mood === 'happy' || analysis.mood === 'warm') ? 2 : 0);
+    c.points = (c.points || 0) + gain;
+    saveAgents();
+    send('companion', { companion: publicCompanion(agent) });
   }
   send('close', {});
   res.end();
