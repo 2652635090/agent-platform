@@ -6,12 +6,21 @@
     config: null,
     agents: [],
     currentAgentId: null,
-    editing: null, // agent being edited (copy)
+    editing: null,
     isSending: false,
-    abortCtrl: null,
-    companion: null
+    companion: null,
+    terms: null,
+    presets: []
   };
 
+  const SLIDER_IDS = [
+    ['eCreativity', 'eCreativityV'],
+    ['eVerbosity', 'eVerbosityV'],
+    ['eFormality', 'eFormalityV'],
+    ['eEmpathy', 'eEmpathyV'],
+    ['eHumor', 'eHumorV'],
+    ['eProact', 'eProactV']
+  ];
   const USER_MOODS = [
     ['happy', '开心', '😄'],
     ['fine', '还好', '🙂'],
@@ -22,15 +31,7 @@
     ['neutral', '平静', '😐']
   ];
   const MOMENT_TYPES = { milestone: '里程碑', shared: '共同', emotional: '动情' };
-
-  const SLIDER_IDS = [
-    ['eCreativity', 'eCreativityV'],
-    ['eVerbosity', 'eVerbosityV'],
-    ['eFormality', 'eFormalityV'],
-    ['eEmpathy', 'eEmpathyV'],
-    ['eHumor', 'eHumorV'],
-    ['eProact', 'eProactV']
-  ];
+  const CONSENT_KEY = 'starco.consent';
 
   async function api(path, opts) {
     const resp = await fetch(path, opts);
@@ -46,18 +47,112 @@
 
   function storeKey(id) { return 'chat_' + id; }
 
+  function getConsent() {
+    try { return JSON.parse(localStorage.getItem(CONSENT_KEY)) || null; } catch (e) { return null; }
+  }
+  function setConsent(c) { localStorage.setItem(CONSENT_KEY, JSON.stringify(c)); }
+
   /* ---------- init ---------- */
   async function init() {
     bindEvents();
-    try {
-      state.config = await api('/api/config');
-      updateApiStatus();
-    } catch (e) {}
-    try { state.agents = await api('/api/agents'); } catch (e) {}
-    renderAgentList();
-    if (state.agents.length) selectAgent(state.agents[0].id);
+    try { state.config = await api('/api/config'); updateApiStatus(); } catch (e) {}
+    try { state.terms = await api('/api/terms'); } catch (e) {}
+    try { const d = await api('/api/presets'); state.presets = d.presets || []; renderPresetGrid(); renderPresetSelect(); } catch (e) {}
+    const agreed = getConsent();
+    if (!agreed) openConsent();
   }
 
+  function enterApp() {
+    $('landingView').classList.add('hidden');
+    $('appView').classList.remove('hidden');
+    (async () => {
+      try { state.agents = await api('/api/agents'); } catch (e) {}
+      renderAgentList();
+      if (state.agents.length) selectAgent(state.agents[0].id);
+      else { $('chatView').classList.add('hidden'); $('emptyView').classList.remove('hidden'); }
+    })();
+  }
+
+  function goHome() {
+    $('appView').classList.add('hidden');
+    $('landingView').classList.remove('hidden');
+  }
+
+  /* ---------- consent ---------- */
+  function openConsent() {
+    const t = state.terms;
+    if (t && t.body && Array.isArray(t.body)) {
+      $('consentBody').innerHTML = t.body.map(p => '<p>' + esc(p) + '</p>').join('');
+    }
+    $('consentTitle').textContent = (t && t.title) || '使用与年龄合规公告';
+    document.querySelectorAll('input[name="ageGroup"]').forEach(r => { r.checked = false; });
+    $('consentAgree').checked = false;
+    $('btnConsentEnter').disabled = true;
+    $('consentModal').classList.remove('hidden');
+  }
+
+  function closeConsent() {
+    $('consentModal').classList.add('hidden');
+  }
+
+  function updateConsentEnter() {
+    const age = document.querySelector('input[name="ageGroup"]:checked');
+    $('btnConsentEnter').disabled = !(age && $('consentAgree').checked);
+  }
+
+  async function submitConsent() {
+    const age = document.querySelector('input[name="ageGroup"]:checked');
+    if (!age || !$('consentAgree').checked) return;
+    const record = { version: (state.terms && state.terms.version) || '1.0', ageGroup: age.value, agreedAt: new Date().toISOString() };
+    setConsent(record);
+    try { await api('/api/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: record.version, ageGroup: record.ageGroup }) }); } catch (e) {}
+    closeConsent();
+    renderComplyStatus();
+    enterApp();
+  }
+
+  function renderComplyStatus() {
+    const el = $('complyStatus');
+    if (!el) return;
+    const c = getConsent();
+    if (c) {
+      const group = { adult: '年满18周岁', guardian: '14-18岁 已获监护人同意并监管', 'guardian-adult': '监护人' }[c.ageGroup] || '已确认';
+      el.className = 'comply-status';
+      el.textContent = '✅ 已确认（' + group + ' · ' + (c.agreedAt || '').slice(0, 10) + '）';
+    } else {
+      el.className = 'comply-status no';
+      el.textContent = '尚未确认年龄与合规公告';
+    }
+  }
+
+  /* ---------- landing ---------- */
+  function renderPresetGrid() {
+    const grid = $('presetGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    state.presets.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'card preset-card';
+      div.innerHTML = '<span class="preset-emoji">' + esc(p.emoji) + '</span>' +
+        '<div class="preset-name">' + esc(p.name) + '</div>' +
+        '<div class="preset-tag">' + esc(p.tagline) + '</div>' +
+        '<p>' + esc(p.description) + '</p>' +
+        '<button class="btn primary small preset-create" data-id="' + esc(p.id) + '">使用 TA</button>';
+      div.querySelector('.preset-create').onclick = () => openNewWithPreset(p.id);
+      grid.appendChild(div);
+    });
+  }
+
+  function renderPresetSelect() {
+    const sel = $('ePreset');
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">不使用内置人设</option>' +
+      state.presets.map(p => '<option value="' + esc(p.id) + '">' + esc(p.emoji) + ' ' + esc(p.name) + ' · ' + esc(p.tagline) + '</option>').join('');
+    sel.value = cur;
+  }
+
+  /* ---------- bind ---------- */
   function bindEvents() {
     const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
     function openSidebar() { $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.remove('hidden'); }
@@ -66,8 +161,21 @@
     $('sidebarBackdrop').onclick = closeSidebar;
     window.addEventListener('resize', () => { if (!isMobile()) closeSidebar(); });
 
-    $('btnSettings').onclick = () => openSettings();
+    // landing / app
+    $('btnLandingEnter').onclick = () => { if (getConsent()) enterApp(); else openConsent(); };
+    $('btnHeroEnter').onclick = () => { if (getConsent()) enterApp(); else openConsent(); };
+    $('btnBackHome').onclick = goHome;
+
+    // consent
+    document.querySelectorAll('input[name="ageGroup"]').forEach(r => r.onchange = updateConsentEnter);
+    $('consentAgree').onchange = updateConsentEnter;
+    $('btnConsentEnter').onclick = submitConsent;
+    $('btnConsentExit').onclick = closeConsent;
+
+    // app actions
+    $('btnSettings').onclick = openSettings;
     $('btnNewAgent').onclick = () => { openEditor(null); if (isMobile()) closeSidebar(); };
+    $('btnEmptyNew').onclick = () => openEditor(null);
     $('btnEditAgent').onclick = () => openEditor(state.agents.find(a => a.id === state.currentAgentId));
     $('btnClearChat').onclick = () => {
       if (confirm('确定清空当前对话记录？')) {
@@ -85,20 +193,17 @@
       b.onclick = () => $(b.dataset.close).classList.add('hidden');
     });
 
+    // tabs (editor + settings)
+    bindTabs('editorTabs');
+    bindTabs('settingsTabs');
+
     // editor
-    $('editorTabs').addEventListener('click', e => {
-      const tab = e.target.closest('.tab');
-      if (!tab) return;
-      document.querySelectorAll('#editorTabs .tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      document.querySelectorAll('#editorModal .tab-pane').forEach(p => p.classList.remove('active'));
-      document.querySelector('#editorModal .tab-pane[data-pane="' + tab.dataset.tab + '"]').classList.add('active');
-    });
     $('btnSaveAgent').onclick = saveAgent;
     $('btnDeleteAgent').onclick = deleteAgent;
     $('btnAddMem').onclick = addMemory;
     $('btnAddKb').onclick = addKnowledge;
     $('eUseCustom').onchange = () => { $('eCustom').disabled = !$('eUseCustom').checked; };
+    $('ePreset').onchange = applyPreset;
     SLIDER_IDS.forEach(([id, vid]) => {
       $(id).addEventListener('input', () => { $(vid).textContent = $(id).value; });
     });
@@ -106,8 +211,11 @@
     // settings
     $('btnTest').onclick = testConnection;
     $('btnSaveSettings').onclick = saveSettings;
+    $('btnExport').onclick = exportData;
+    $('btnReset').onclick = resetData;
+    $('btnReReadTerms').onclick = openConsent;
 
-    // memory/kb list delegation
+    // list delegation
     $('memList').addEventListener('click', onMemListClick);
     $('kbList').addEventListener('click', onKbListClick);
     $('eMomentList').addEventListener('click', e => {
@@ -151,12 +259,17 @@
         body: JSON.stringify({ mood: b.dataset.mood })
       }).then(d => renderCompanion(d.companion)).catch(err => alert('设置心情失败：' + err.message));
     });
+  }
 
-    // model datalist suggestions
-    document.querySelector('#editorModal').addEventListener('click', async e => {
-      if (e.target.closest('[data-pane="model"]')) {
-        try { fillModelSuggest('modelSuggest'); } catch (e) {}
-      }
+  function bindTabs(containerId) {
+    $(containerId).addEventListener('click', e => {
+      const tab = e.target.closest('.tab');
+      if (!tab) return;
+      document.querySelectorAll('#' + containerId + ' .tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('#' + containerId + ' ~ .modal-body .tab-pane, .modal-body .tab-pane').forEach(p => p.classList.remove('active'));
+      const pane = document.querySelector('.modal-body .tab-pane[data-pane="' + tab.dataset.tab + '"]');
+      if (pane) pane.classList.add('active');
     });
   }
 
@@ -362,8 +475,6 @@
     const memNotes = [];
     let momentCount = 0;
 
-    const agent = state.agents.find(a => a.id === state.currentAgentId);
-
     try {
       const resp = await fetch('/api/agents/' + state.currentAgentId + '/chat', {
         method: 'POST',
@@ -405,6 +516,8 @@
             renderCompanion(obj.companion);
           } else if (ev === 'moment') {
             momentCount++;
+          } else if (ev === 'ooc') {
+            memNotes.push('🛡️ 防OOC审查完成');
           } else if (ev === 'error') {
             throw new Error(obj.message || '未知错误');
           }
@@ -418,7 +531,6 @@
       $('btnSend').textContent = '发送';
     }
 
-    // finalize message
     if (!reply) {
       pending.classList.add('pending');
     } else {
@@ -433,7 +545,6 @@
       note.className = 'mem-note';
       note.textContent = notes.join(' · ');
       note.onclick = () => { openEditor(state.agents.find(a => a.id === state.currentAgentId)); goToTab('memory'); };
-      note.style.cursor = 'pointer';
       $('messages').appendChild(note);
       scrollBottom();
     }
@@ -445,10 +556,17 @@
     if (tab) tab.click();
   }
 
+  function openNewWithPreset(presetId) {
+    openEditor(null);
+    const sel = $('ePreset');
+    sel.value = presetId;
+    applyPreset();
+  }
+
   function openEditor(agent) {
     if (agent) {
       state.editing = JSON.parse(JSON.stringify(agent));
-      $('editorTitle').textContent = '编辑智能体';
+      $('editorTitle').textContent = '编辑陪伴';
       $('btnDeleteAgent').classList.remove('hidden');
     } else {
       state.editing = {
@@ -460,11 +578,12 @@
         memory: { enabled: true, autoExtract: true, maxContextMessages: 20, maxMemoriesInContext: 6, recallThreshold: 0.2 },
         knowledge: [],
         companion: { userNickname: '', callMe: '', greetingEnabled: true, greetingTime: '08:00', momentsEnabled: true, moments: [] },
+        persona: { card: {}, antiOOC: { enabled: true, strictness: 'medium', selfCheck: true, checkInterval: 8 } },
         model: '',
         temperature: 0.7,
         maxTokens: 2048
       };
-      $('editorTitle').textContent = '新建智能体';
+      $('editorTitle').textContent = '新建陪伴';
       $('btnDeleteAgent').classList.add('hidden');
     }
     fillEditor(state.editing);
@@ -472,17 +591,51 @@
     goToTab('basic');
   }
 
+  function applyPreset() {
+    const id = $('ePreset').value;
+    const p = state.presets.find(x => x.id === id);
+    if (!p) return;
+    if (state.editing && !state.editing.id) state.editing.presetId = id;
+    $('eName').value = p.name;
+    $('eAvatar').value = p.avatar || p.emoji;
+    $('eDesc').value = p.description || '';
+    if (p.personality) {
+      $('eTemplate').value = p.personality.template || 'friend';
+      const s = p.personality.sliders || {};
+      SLIDER_IDS.forEach(([input, label]) => { $(input).value = s[input.slice(1)] ?? 0.5; $(label).textContent = $(input).value; });
+      $('eTraits').value = p.personality.traits || '';
+      $('eSpeech').value = p.personality.speechStyle || '';
+      $('eGoals').value = p.personality.goals || '';
+      $('eBackground').value = p.personality.background || '';
+      $('eRules').value = p.personality.rules || '';
+      $('eExtra').value = p.personality.extra || '';
+    }
+    if (p.card) {
+      $('eCardName').value = p.card.name || '';
+      $('eCardNick').value = p.card.nickname || '';
+      $('eCardAppearance').value = p.card.appearance || '';
+      $('eCardPersonality').value = p.card.personality || '';
+      $('eCardSpeech').value = p.card.speech || '';
+      $('eCardLikes').value = p.card.likes || '';
+      $('eCardDislikes').value = p.card.dislikes || '';
+      $('eCardBackground').value = p.card.background || '';
+      $('eCardMotto').value = p.card.motto || '';
+      $('eCardForbidden').value = (p.card.forbidden || []).join('、');
+    }
+    goToTab('persona-card');
+  }
+
   function fillEditor(a) {
     $('eName').value = a.name || '';
     $('eAvatar').value = a.avatar || '';
     $('eDesc').value = a.description || '';
+    renderPresetSelect();
+    const match = state.presets.find(p => p.name === a.name);
+    $('ePreset').value = match ? match.id : '';
     const p = a.personality || {};
     $('eTemplate').value = p.template || 'assistant';
     const s = p.sliders || {};
-    SLIDER_IDS.forEach(([id, vid]) => {
-      $(id).value = s[id.slice(1)] ?? 0.5;
-      $(vid).textContent = $(id).value;
-    });
+    SLIDER_IDS.forEach(([id, vid]) => { $(id).value = s[id.slice(1)] ?? 0.5; $(vid).textContent = $(id).value; });
     $('eTraits').value = p.traits || '';
     $('eSpeech').value = p.speechStyle || '';
     $('eGoals').value = p.goals || '';
@@ -492,6 +645,23 @@
     $('eUseCustom').checked = !!(p.customSystemPrompt && p.customSystemPrompt.trim());
     $('eCustom').value = p.customSystemPrompt || '';
     $('eCustom').disabled = !$('eUseCustom').checked;
+    const pa = a.persona || {};
+    const card = pa.card || {};
+    const ao = pa.antiOOC || {};
+    $('eAntiOOC').checked = ao.enabled !== false;
+    $('eStrict').value = ao.strictness || 'medium';
+    $('eSelfCheck').checked = ao.selfCheck !== false;
+    $('eCheckInterval').value = ao.checkInterval || 8;
+    $('eCardName').value = card.name || '';
+    $('eCardNick').value = card.nickname || '';
+    $('eCardAppearance').value = card.appearance || '';
+    $('eCardPersonality').value = card.personality || '';
+    $('eCardSpeech').value = card.speech || '';
+    $('eCardLikes').value = card.likes || '';
+    $('eCardDislikes').value = card.dislikes || '';
+    $('eCardBackground').value = card.background || '';
+    $('eCardMotto').value = card.motto || '';
+    $('eCardForbidden').value = (card.forbidden || []).join('、');
     const m = a.memory || {};
     $('eMemEnabled').checked = m.enabled !== false;
     $('eAutoExtract').checked = m.autoExtract !== false;
@@ -529,7 +699,7 @@
 
   function collectEditor() {
     const e = state.editing;
-    e.name = $('eName').value.trim() || '未命名智能体';
+    e.name = $('eName').value.trim() || '未命名陪伴';
     e.avatar = $('eAvatar').value.trim() || '🤖';
     e.description = $('eDesc').value.trim();
     e.personality.template = $('eTemplate').value;
@@ -542,6 +712,24 @@
     e.personality.rules = $('eRules').value;
     e.personality.extra = $('eExtra').value;
     e.personality.customSystemPrompt = $('eUseCustom').checked ? $('eCustom').value : '';
+    if (!e.persona) e.persona = { card: {}, antiOOC: { enabled: true, strictness: 'medium', selfCheck: true, checkInterval: 8 } };
+    if (!e.persona.antiOOC) e.persona.antiOOC = { enabled: true, strictness: 'medium', selfCheck: true, checkInterval: 8 };
+    e.persona.antiOOC.enabled = $('eAntiOOC').checked;
+    e.persona.antiOOC.strictness = $('eStrict').value;
+    e.persona.antiOOC.selfCheck = $('eSelfCheck').checked;
+    e.persona.antiOOC.checkInterval = parseInt($('eCheckInterval').value) || 8;
+    if (!e.persona.card) e.persona.card = {};
+    const card = e.persona.card;
+    card.name = $('eCardName').value.trim();
+    card.nickname = $('eCardNick').value.trim();
+    card.appearance = $('eCardAppearance').value.trim();
+    card.personality = $('eCardPersonality').value.trim();
+    card.speech = $('eCardSpeech').value.trim();
+    card.likes = $('eCardLikes').value.trim();
+    card.dislikes = $('eCardDislikes').value.trim();
+    card.background = $('eCardBackground').value.trim();
+    card.motto = $('eCardMotto').value.trim();
+    card.forbidden = $('eCardForbidden').value.split(/[、，,]/).map(x => x.trim()).filter(Boolean);
     e.memory.enabled = $('eMemEnabled').checked;
     e.memory.autoExtract = $('eAutoExtract').checked;
     e.memory.maxContextMessages = parseInt($('eMaxCtx').value) || 20;
@@ -586,7 +774,7 @@
 
   async function deleteAgent() {
     if (!state.editing || !state.editing.id) return;
-    if (!confirm('确定删除智能体「' + state.editing.name + '」？其记忆也会一并删除。')) return;
+    if (!confirm('确定删除陪伴「' + state.editing.name + '」？其记忆与时刻也会一并删除。')) return;
     try {
       await api('/api/agents/' + state.editing.id, { method: 'DELETE' });
       localStorage.removeItem(storeKey(state.editing.id));
@@ -684,15 +872,14 @@
 
   /* ---------- settings ---------- */
   async function openSettings() {
-    try {
-      state.config = await api('/api/config');
-    } catch (e) {}
+    try { state.config = await api('/api/config'); } catch (e) {}
     const c = state.config || {};
     $('sBaseUrl').value = c.baseUrl || 'https://api.openai.com/v1';
     $('sApiKey').value = c.apiKey || '';
     $('sDefaultModel').value = c.defaultModel || '';
     $('sEmbedding').value = c.embeddingModel || '';
     $('testResult').textContent = '';
+    renderComplyStatus();
     $('settingsModal').classList.remove('hidden');
     fillModelSuggest('sModelSuggest');
   }
@@ -738,6 +925,27 @@
     } catch (e) {
       alert('保存失败：' + e.message);
     }
+  }
+
+  async function exportData() {
+    try {
+      const d = await api('/api/export');
+      const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'starco-export-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) { alert('导出失败：' + e.message); }
+  }
+
+  async function resetData() {
+    if (!confirm('确定重置所有数据？将删除所有智能体、记忆、时刻与关系，且不可撤销。')) return;
+    if (!confirm('再次确认：真的要清除全部数据吗？')) return;
+    try {
+      await api('/api/reset', { method: 'POST' });
+      location.reload();
+    } catch (e) { alert('重置失败：' + e.message); }
   }
 
   async function fillModelSuggest(listId, models) {

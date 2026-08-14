@@ -3,29 +3,142 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>智能体平台</title>
+<title>星伴 · AI 虚拟陪伴</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
-<header class="topbar">
-  <button id="btnMenu" class="btn small menu-btn" title="智能体列表">☰</button>
-  <div class="brand"><span class="brand-ico">🤖</span> 智能体平台</div>
-  <div class="topbar-actions">
-    <span id="apiStatus" class="api-status">未配置 API</span>
-    <button id="btnSettings" class="btn">⚙️ 设置</button>
+<!-- 合规公告弹窗 -->
+<div id="consentModal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="consentTitle">AI 虚拟陪伴服务 · 使用与年龄合规公告</h3>
+      <button class="modal-close" data-close="consentModal">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="consentBody" class="terms-body"></div>
+      <div class="consent-age">
+        <div class="age-label">请确认您的年龄情况（必选）：</div>
+        <label class="age-option"><input type="radio" name="ageGroup" value="adult"> 我已年满 18 周岁</label>
+        <label class="age-option"><input type="radio" name="ageGroup" value="guardian"> 我已满 14 周岁，已获得监护人同意，并将在监护人知情与监管下使用</label>
+        <label class="age-option"><input type="radio" name="ageGroup" value="guardian-adult"> 我是监护人，同意并监管被监护人在本服务中的使用</label>
+      </div>
+      <label class="consent-check"><input type="checkbox" id="consentAgree"> 我已阅读并理解以上公告，确认符合使用条件并同意按条款使用本服务</label>
+    </div>
+    <div class="modal-foot">
+      <button id="btnConsentExit" class="btn secondary">退出服务</button>
+      <span class="flex-spacer"></span>
+      <button id="btnConsentEnter" class="btn primary" disabled>我已知晓并进入</button>
+    </div>
   </div>
-</header>
-<div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+</div>
 
-<div class="layout">
+<!-- 主页 -->
+<div id="landingView" class="landing-view">
+  <header class="landing-nav">
+    <div class="brand"><span class="brand-ico">💜</span> 星伴 · AI 虚拟陪伴</div>
+    <nav class="landing-links">
+      <a href="#features">完整体系</a>
+      <a href="#personas">虚拟人设</a>
+      <a href="#notice">合规说明</a>
+      <button id="btnLandingEnter" class="btn primary">开始使用</button>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>你的专属<br>AI 虚拟陪伴</h1>
+      <p class="hero-sub">温柔记忆 · 稳定人设 · 情绪陪伴。内置多位虚拟人设，越聊越懂你。</p>
+      <div class="hero-cta">
+        <button id="btnHeroEnter" class="btn primary big">开始我的陪伴</button>
+        <a href="#features" class="btn secondary big">了解体系</a>
+      </div>
+      <p class="hero-note">本服务不提供给未成年人 · 14–18 周岁须监护人同意并监管</p>
+    </div>
+  </section>
+
+  <section id="features" class="section cream">
+    <div class="wrap">
+      <h2 class="section-title">完整陪伴体系</h2>
+      <p class="section-sub">从人设到记忆，从情绪到合规，一套完整的基础设施。</p>
+      <div class="card-grid">
+        <div class="card lavender">
+          <h3>🧠 角色人设卡</h3>
+          <p>姓名、外貌、性格、说话方式、喜好、禁忌完整设定，作为防OOC的根本锚点。</p>
+        </div>
+        <div class="card mint">
+          <h3>🛡️ 防OOC系统</h3>
+          <p>长期人设守则 + 周期性自动审查，检测出戏、人设崩塌并持续校准。</p>
+        </div>
+        <div class="card butter">
+          <h3>💾 长期记忆</h3>
+          <p>自动提取、语义召回、用户画像，记得你的偏好与共同经历。</p>
+        </div>
+        <div class="card coral">
+          <h3>💗 亲密关系</h3>
+          <p>亲密度累积与等级成长，从「初识」一路成为「灵魂伴侣」。</p>
+        </div>
+        <div class="card lavender2">
+          <h3>🌧️ 情绪陪伴</h3>
+          <p>心情感知与倾诉模式，低落时温柔承接，不做廉价说教。</p>
+        </div>
+        <div class="card mint2">
+          <h3>📖 重要时刻</h3>
+          <p>自动记录值得纪念的瞬间，构成你们独一无二的时间线。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="personas" class="section lavender-bg">
+    <div class="wrap">
+      <h2 class="section-title">内置虚拟人设</h2>
+      <p class="section-sub">开箱即用，也可进入「人设卡」深度自定义。</p>
+      <div id="presetGrid" class="card-grid"></div>
+    </div>
+  </section>
+
+  <section id="notice" class="section butter-bg">
+    <div class="wrap">
+      <h2 class="section-title">合规与年龄提示</h2>
+      <div class="notice-card card">
+        <ul>
+          <li>本服务不向未成年人提供；未满 14 周岁不得使用。</li>
+          <li>已满 14 周岁未满 18 周岁，须征得监护人同意，并在监护人知情与监管下使用。</li>
+          <li>AI 内容由模型生成，不代表真实的人或观点，请理性、克制使用。</li>
+          <li>如遇心理困扰，请及时求助身边人，或拨打专业心理援助热线。</li>
+        </ul>
+        <div class="hotline">全国心理援助热线：12356 · 希望24热线：400-161-9995</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="brand"><span class="brand-ico">💜</span> 星伴 · AI 虚拟陪伴</div>
+    <p>理性使用 AI 陪伴 · 未成年请勿使用 · 14–18 周岁须监护人同意并监管</p>
+    <p class="foot-muted">数据仅保存在你自己的设备或服务器上 · 开源：github.com/2652635090/agent-platform</p>
+  </footer>
+</div>
+
+<!-- 应用布局 -->
+<div id="appView" class="layout hidden">
+  <header class="topbar">
+    <button id="btnMenu" class="btn icon-btn menu-btn" title="智能体列表">☰</button>
+    <div class="brand topbar-brand" id="btnBackHome" title="返回首页"><span class="brand-ico">💜</span> 星伴</div>
+    <div class="topbar-actions">
+      <span id="apiStatus" class="api-status">未配置 API</span>
+      <button id="btnSettings" class="btn secondary small">⚙️ 设置</button>
+    </div>
+  </header>
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-head">
-      <span>我的智能体</span>
-      <button id="btnNewAgent" class="btn small lime">＋ 新建</button>
+      <span>我的陪伴</span>
+      <button id="btnNewAgent" class="btn primary small">＋ 新建</button>
     </div>
     <ul id="agentList" class="agent-list"></ul>
-    <div class="sidebar-foot">记忆 · 人格 · 知识库 · 全部本地存储</div>
+    <div class="sidebar-foot">记忆 · 人设 · 情绪 · 关系 · 全部本地存储</div>
   </aside>
 
   <main class="main">
@@ -37,8 +150,8 @@
           <div id="chatDesc" class="chat-desc"></div>
         </div>
         <div class="chat-head-actions">
-          <button id="btnEditAgent" class="btn small">✏️ 编辑</button>
-          <button id="btnClearChat" class="btn small danger">清空对话</button>
+          <button id="btnEditAgent" class="btn secondary small">✏️ 编辑</button>
+          <button id="btnClearChat" class="btn danger small">清空对话</button>
         </div>
       </div>
       <div id="companionBar" class="companion-bar hidden">
@@ -50,7 +163,7 @@
           </div>
           <span class="comp-mood" id="compMood" title="TA 的心情">😊</span>
           <div class="flex-spacer"></div>
-          <button id="btnMoments" class="btn small sky">📖 时刻簿</button>
+          <button id="btnMoments" class="btn secondary small">📖 时刻簿</button>
         </div>
         <div class="comp-row">
           <div class="mode-switch" id="modeSwitch" title="对话模式">
@@ -70,9 +183,10 @@
         <button id="btnSend" class="btn primary">发送</button>
       </div>
     </div>
-    <div id="emptyView" class="empty-view">
-      <div class="empty-icon">🤖</div>
-      <p>选择左侧智能体开始对话，<br>或点击「新建」打造属于你的智能体。</p>
+    <div id="emptyView" class="empty-view hidden">
+      <div class="empty-icon">💜</div>
+      <p>选择左侧的陪伴，或点击「新建」<br>从内置人设中打造属于你的 TA。</p>
+      <button id="btnEmptyNew" class="btn primary">新建陪伴</button>
     </div>
   </main>
 </div>
@@ -81,36 +195,54 @@
 <div id="editorModal" class="modal-mask hidden">
   <div class="modal modal-lg">
     <div class="modal-head">
-      <h3 id="editorTitle">新建智能体</h3>
+      <h3 id="editorTitle">新建陪伴</h3>
       <button class="modal-close" data-close="editorModal">×</button>
     </div>
     <div class="tabbar" id="editorTabs">
       <button class="tab active" data-tab="basic">基本信息</button>
+      <button class="tab" data-tab="persona-card">人设卡 · 防OOC</button>
       <button class="tab" data-tab="persona">人格系统</button>
-      <button class="tab" data-tab="memory">记忆系统</button>
       <button class="tab" data-tab="companion">陪伴设置</button>
+      <button class="tab" data-tab="memory">记忆系统</button>
       <button class="tab" data-tab="knowledge">知识库</button>
       <button class="tab" data-tab="model">模型参数</button>
     </div>
     <div class="modal-body">
-      <!-- 基本信息 -->
       <div class="tab-pane active" data-pane="basic">
-        <label>名称 <input id="eName" type="text" placeholder="智能体名称"></label>
-        <label>头像（Emoji） <input id="eAvatar" type="text" placeholder="🤖" class="input-short"></label>
-        <label>简介 <textarea id="eDesc" rows="2" placeholder="一句话介绍这个智能体"></textarea></label>
+        <label>内置人设（可选，选择后自动填充）<select id="ePreset"><option value="">不使用内置人设</option></select></label>
+        <label>名称 <input id="eName" type="text" placeholder="陪伴名称"></label>
+        <label>头像（Emoji） <input id="eAvatar" type="text" placeholder="🌸" class="input-short"></label>
+        <label>简介 <textarea id="eDesc" rows="2" placeholder="一句话介绍这个陪伴"></textarea></label>
       </div>
-      <!-- 人格 -->
+      <div class="tab-pane" data-pane="persona-card">
+        <div class="sub-head">防OOC系统</div>
+        <label class="checkbox"><input type="checkbox" id="eAntiOOC"> 启用防OOC系统（保持人设稳定，避免出戏）</label>
+        <label>严格程度 <select id="eStrict"><option value="low">宽松</option><option value="medium">标准</option><option value="high">严格</option></select></label>
+        <label class="checkbox"><input type="checkbox" id="eSelfCheck"> 定期自动审查（周期性检测人设是否漂移）</label>
+        <label>自检间隔（条消息） <input id="eCheckInterval" type="number" min="1" max="50" value="8"></label>
+        <div class="sub-head">人设卡 · 防OOC核心设定</div>
+        <div class="row2">
+          <label>姓名 <input id="eCardName" type="text" placeholder="如：林晚晴"></label>
+          <label>昵称 <input id="eCardNick" type="text" placeholder="如：学姐"></label>
+        </div>
+        <label>外貌 <textarea id="eCardAppearance" rows="2" placeholder="如：长直黑发，奶油色针织衫..."></textarea></label>
+        <label>性格 <textarea id="eCardPersonality" rows="2" placeholder="如：温柔细腻、有耐心、懂得倾听"></textarea></label>
+        <label>说话方式 <textarea id="eCardSpeech" rows="2" placeholder="如：轻声细语，爱用呀/啦/呢结尾"></textarea></label>
+        <label>喜好 <textarea id="eCardLikes" rows="2" placeholder="如：热牛奶、雨天、老电影"></textarea></label>
+        <label>厌恶 <textarea id="eCardDislikes" rows="2" placeholder="如：熬夜、冷暴力"></textarea></label>
+        <label>背景 <textarea id="eCardBackground" rows="2" placeholder="如：大你两岁的学姐，图书馆初识"></textarea></label>
+        <label>口头禅 <input id="eCardMotto" type="text" placeholder="如：没事的，有我在呢"></label>
+        <label>禁忌（顿号分隔） <input id="eCardForbidden" type="text" placeholder="如：不说教、不冷淡敷衍"></label>
+      </div>
       <div class="tab-pane" data-pane="persona">
-        <label>人格预设
-          <select id="eTemplate">
-            <option value="assistant">通用助理</option>
-            <option value="friend">知心朋友</option>
-            <option value="mentor">资深导师</option>
-            <option value="creative">创意伙伴</option>
-            <option value="rational">冷静理性分析者</option>
-            <option value="humor">幽默风趣聊天者</option>
-          </select>
-        </label>
+        <label>人格预设 <select id="eTemplate">
+          <option value="assistant">通用助理</option>
+          <option value="friend">知心朋友</option>
+          <option value="mentor">资深导师</option>
+          <option value="creative">创意伙伴</option>
+          <option value="rational">冷静理性分析者</option>
+          <option value="humor">幽默风趣聊天者</option>
+        </select></label>
         <div class="sliders">
           <label>创造力 <input type="range" id="eCreativity" min="0" max="1" step="0.05" value="0.5"> <span id="eCreativityV">0.5</span></label>
           <label>详细程度 <input type="range" id="eVerbosity" min="0" max="1" step="0.05" value="0.5"> <span id="eVerbosityV">0.5</span></label>
@@ -121,14 +253,22 @@
         </div>
         <label>性格特点 <textarea id="eTraits" rows="2" placeholder="例如：乐观开朗、对技术充满热情、乐于助人"></textarea></label>
         <label>说话风格 <textarea id="eSpeech" rows="2" placeholder="例如：简短有力，喜欢用比喻，偶尔用网络用语"></textarea></label>
-        <label>职责与目标 <textarea id="eGoals" rows="2" placeholder="这个智能体的职责是什么？"></textarea></label>
-        <label>背景故事 <textarea id="eBackground" rows="2" placeholder="给智能体一个人设背景"></textarea></label>
-        <label>额外规则 <textarea id="eRules" rows="2" placeholder="必须遵守的行为规则，例如：永远用中文回答"></textarea></label>
+        <label>职责与目标 <textarea id="eGoals" rows="2" placeholder="这个陪伴的职责是什么？"></textarea></label>
+        <label>背景故事 <textarea id="eBackground" rows="2" placeholder="给陪伴一个人设背景"></textarea></label>
+        <label>额外规则 <textarea id="eRules" rows="2" placeholder="必须遵守的行为规则"></textarea></label>
         <label>补充说明 <textarea id="eExtra" rows="2" placeholder="其它需要补充的设定"></textarea></label>
         <label class="checkbox"><input type="checkbox" id="eUseCustom"> 使用自定义系统提示词（完全覆盖上面设置）</label>
         <label>自定义系统提示词 <textarea id="eCustom" rows="4" placeholder="输入完整的系统提示词"></textarea></label>
       </div>
-      <!-- 记忆 -->
+      <div class="tab-pane" data-pane="companion">
+        <p class="hint">陪伴偏好设置：让 TA 像真实的亲密伙伴一样记得你、称呼你、主动问候你。</p>
+        <label>对你的昵称（TA 怎么叫你） <input id="eNick" type="text" placeholder="如：小宝贝"></label>
+        <label>你希望怎么称呼 TA <input id="eCallMe" type="text" placeholder="如：学姐 / 阿寻"></label>
+        <label class="checkbox"><input type="checkbox" id="eGreeting"> 每天主动问候（早安 / 午安 / 下午好 / 晚安）</label>
+        <label class="checkbox"><input type="checkbox" id="eMoments"> 自动记录重要时刻到时刻簿</label>
+        <div class="sub-head">时刻簿 <span class="muted">（共 <span id="eMomentCount">0</span> 个时刻）</span></div>
+        <ul id="eMomentList" class="item-list"></ul>
+      </div>
       <div class="tab-pane" data-pane="memory">
         <label class="checkbox"><input type="checkbox" id="eMemEnabled"> 启用长期记忆</label>
         <label class="checkbox"><input type="checkbox" id="eAutoExtract"> 自动从对话中提取记忆</label>
@@ -141,20 +281,9 @@
         <ul id="memList" class="item-list"></ul>
         <div class="inline-row">
           <input id="eNewMem" type="text" placeholder="输入要记住的内容...">
-          <button id="btnAddMem" class="btn small sky">添加记忆</button>
+          <button id="btnAddMem" class="btn secondary small">添加记忆</button>
         </div>
       </div>
-      <!-- 陪伴设置 -->
-      <div class="tab-pane" data-pane="companion">
-        <p class="hint">虚拟陪伴设置：让 TA 像真实的亲密伙伴一样记得你、称呼你、主动问候你。</p>
-        <label>对你的昵称（TA 怎么叫你） <input id="eNick" type="text" placeholder="如：小宝贝 / 主人"></label>
-        <label>你希望怎么称呼 TA <input id="eCallMe" type="text" placeholder="如：小蓝 / 阿寻"></label>
-        <label class="checkbox"><input type="checkbox" id="eGreeting"> 每天主动问候（早安 / 午安 / 晚安）</label>
-        <label class="checkbox"><input type="checkbox" id="eMoments"> 自动记录重要时刻到时刻簿</label>
-        <div class="sub-head">时刻簿 <span class="muted">（共 <span id="eMomentCount">0</span> 个时刻）</span></div>
-        <ul id="eMomentList" class="item-list"></ul>
-      </div>
-      <!-- 知识库 -->
       <div class="tab-pane" data-pane="knowledge">
         <div class="sub-head">知识库资料（回答时自动检索引用）</div>
         <ul id="kbList" class="item-list"></ul>
@@ -162,9 +291,8 @@
           <input id="eNewKbTitle" type="text" placeholder="标题（可选）">
         </div>
         <textarea id="eNewKbContent" rows="3" placeholder="粘贴知识内容..."></textarea>
-        <button id="btnAddKb" class="btn small sky">添加资料</button>
+        <button id="btnAddKb" class="btn secondary small">添加资料</button>
       </div>
-      <!-- 模型 -->
       <div class="tab-pane" data-pane="model">
         <label>模型名称 <input id="eModel" type="text" placeholder="留空使用默认模型" list="modelSuggest"></label>
         <datalist id="modelSuggest"></datalist>
@@ -173,10 +301,73 @@
       </div>
     </div>
     <div class="modal-foot">
-      <button id="btnDeleteAgent" class="btn danger left hidden">删除智能体</button>
+      <button id="btnDeleteAgent" class="btn danger left hidden">删除陪伴</button>
       <span class="flex-spacer"></span>
-      <button class="btn" data-close="editorModal">取消</button>
+      <button class="btn secondary" data-close="editorModal">取消</button>
       <button id="btnSaveAgent" class="btn primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div id="settingsModal" class="modal-mask hidden">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3>设置</h3>
+      <button class="modal-close" data-close="settingsModal">×</button>
+    </div>
+    <div class="tabbar" id="settingsTabs">
+      <button class="tab active" data-tab="s-api">API 连接</button>
+      <button class="tab" data-tab="s-privacy">隐私与数据</button>
+      <button class="tab" data-tab="s-comply">年龄与合规</button>
+      <button class="tab" data-tab="s-about">关于</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-pane active" data-pane="s-api">
+        <label>API Base URL <input id="sBaseUrl" type="text" placeholder="https://api.openai.com/v1"></label>
+        <label>API Key <input id="sApiKey" type="password" placeholder="sk-..."></label>
+        <label>默认模型 <input id="sDefaultModel" type="text" placeholder="gpt-4o-mini" list="sModelSuggest"></label>
+        <datalist id="sModelSuggest"></datalist>
+        <label>Embedding 模型 <input id="sEmbedding" type="text" placeholder="text-embedding-3-small"></label>
+        <div class="inline-row">
+          <button id="btnTest" class="btn secondary">测试连接并获取模型</button>
+          <span id="testResult" class="muted"></span>
+        </div>
+        <p class="hint">兼容 OpenAI / DeepSeek / Moonshot / 智谱 等所有 OpenAI 格式接口。Key 只保存在本机 <code>data/config.json</code>。</p>
+      </div>
+      <div class="tab-pane" data-pane="s-privacy">
+        <div class="sub-head">数据说明</div>
+        <p class="hint">所有数据（智能体、记忆、时刻、关系、合规记录）默认仅保存在你自己的设备或服务器上，不上传任何第三方。API Key 仅用于调用你配置的模型服务。</p>
+        <div class="inline-row">
+          <button id="btnExport" class="btn secondary">导出全部数据 (JSON)</button>
+        </div>
+        <div class="inline-row">
+          <button id="btnReset" class="btn danger">重置所有数据</button>
+        </div>
+        <p class="hint">重置将删除所有智能体、记忆与时刻，并恢复为默认陪伴，此操作不可撤销。</p>
+      </div>
+      <div class="tab-pane" data-pane="s-comply">
+        <div class="sub-head">年龄与合规状态</div>
+        <div id="complyStatus" class="comply-status">尚未确认</div>
+        <p class="hint">本服务不向未成年人提供；未满 14 周岁不得使用；已满 14 周岁未满 18 周岁须征得监护人同意并在监护人知情与监管下使用。</p>
+        <div class="inline-row">
+          <button id="btnReReadTerms" class="btn secondary">重新阅读并确认公告</button>
+        </div>
+        <p class="hint">如遇心理困扰，请及时求助身边人或拨打专业心理援助热线（12356 / 400-161-9995）。</p>
+      </div>
+      <div class="tab-pane" data-pane="s-about">
+        <div class="about-box">
+          <div class="about-brand">💜 星伴 · AI 虚拟陪伴</div>
+          <p>版本 v1.3 · 基于 Node.js 零依赖构建</p>
+          <p>开源地址：<a href="https://github.com/2652635090/agent-platform" target="_blank" rel="noopener">github.com/2652635090/agent-platform</a></p>
+          <p class="hint">完整体系：角色人设卡 · 防OOC系统 · 长期记忆 · 情绪系统 · 亲密关系 · 重要时刻 · 主动问候 · 合规年龄门。</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="flex-spacer"></span>
+      <button class="btn secondary" data-close="settingsModal">关闭</button>
+      <button id="btnSaveSettings" class="btn primary">保存设置</button>
     </div>
   </div>
 </div>
@@ -193,39 +384,12 @@
       <ul id="momentsList" class="item-list"></ul>
       <div class="inline-row">
         <input id="newMoment" type="text" placeholder="记录一个值得纪念的时刻...">
-        <button id="btnAddMoment" class="btn small lime">记录</button>
+        <button id="btnAddMoment" class="btn secondary small">记录</button>
       </div>
     </div>
     <div class="modal-foot">
       <span class="flex-spacer"></span>
-      <button class="btn" data-close="momentsModal">关闭</button>
-    </div>
-  </div>
-</div>
-
-<!-- API 设置 -->
-<div id="settingsModal" class="modal-mask hidden">
-  <div class="modal">
-    <div class="modal-head">
-      <h3>API 设置</h3>
-      <button class="modal-close" data-close="settingsModal">×</button>
-    </div>
-    <div class="modal-body">
-      <label>API Base URL <input id="sBaseUrl" type="text" placeholder="https://api.openai.com/v1"></label>
-      <label>API Key <input id="sApiKey" type="password" placeholder="sk-..."></label>
-      <label>默认模型 <input id="sDefaultModel" type="text" placeholder="gpt-4o-mini" list="sModelSuggest"></label>
-      <datalist id="sModelSuggest"></datalist>
-      <label>Embedding 模型 <input id="sEmbedding" type="text" placeholder="text-embedding-3-small"></label>
-      <div class="inline-row">
-        <button id="btnTest" class="btn">测试连接并获取模型</button>
-        <span id="testResult" class="muted"></span>
-      </div>
-      <p class="hint">兼容 OpenAI / DeepSeek / Moonshot / 智谱 等所有 OpenAI 格式接口。Key 只保存在本机 <code>data/config.json</code>。</p>
-    </div>
-    <div class="modal-foot">
-      <span class="flex-spacer"></span>
-      <button class="btn" data-close="settingsModal">取消</button>
-      <button id="btnSaveSettings" class="btn primary">保存</button>
+      <button class="btn secondary" data-close="momentsModal">关闭</button>
     </div>
   </div>
 </div>
