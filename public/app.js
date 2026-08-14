@@ -1,0 +1,583 @@
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    config: null,
+    agents: [],
+    currentAgentId: null,
+    editing: null, // agent being edited (copy)
+    isSending: false,
+    abortCtrl: null
+  };
+
+  const SLIDER_IDS = [
+    ['eCreativity', 'eCreativityV'],
+    ['eVerbosity', 'eVerbosityV'],
+    ['eFormality', 'eFormalityV'],
+    ['eEmpathy', 'eEmpathyV'],
+    ['eHumor', 'eHumorV'],
+    ['eProact', 'eProactV']
+  ];
+
+  async function api(path, opts) {
+    const resp = await fetch(path, opts);
+    const ct = resp.headers.get('content-type') || '';
+    const data = ct.includes('json') ? await resp.json() : null;
+    if (!resp.ok) throw new Error((data && data.error) || ('请求失败 ' + resp.status));
+    return data;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function storeKey(id) { return 'chat_' + id; }
+
+  /* ---------- init ---------- */
+  async function init() {
+    bindEvents();
+    try {
+      state.config = await api('/api/config');
+      updateApiStatus();
+    } catch (e) {}
+    try { state.agents = await api('/api/agents'); } catch (e) {}
+    renderAgentList();
+    if (state.agents.length) selectAgent(state.agents[0].id);
+  }
+
+  function bindEvents() {
+    const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
+    function openSidebar() { $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.remove('hidden'); }
+    function closeSidebar() { $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.add('hidden'); }
+    $('btnMenu').onclick = openSidebar;
+    $('sidebarBackdrop').onclick = closeSidebar;
+    window.addEventListener('resize', () => { if (!isMobile()) closeSidebar(); });
+
+    $('btnSettings').onclick = () => openSettings();
+    $('btnNewAgent').onclick = () => { openEditor(null); if (isMobile()) closeSidebar(); };
+    $('btnEditAgent').onclick = () => openEditor(state.agents.find(a => a.id === state.currentAgentId));
+    $('btnClearChat').onclick = () => {
+      if (confirm('确定清空当前对话记录？')) {
+        localStorage.removeItem(storeKey(state.currentAgentId));
+        renderMessages([]);
+      }
+    };
+    $('btnSend').onclick = sendMessage;
+    $('chatInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+    $('chatInput').addEventListener('input', autoGrow);
+
+    document.querySelectorAll('[data-close]').forEach(b => {
+      b.onclick = () => $(b.dataset.close).classList.add('hidden');
+    });
+
+    // editor
+    $('editorTabs').addEventListener('click', e => {
+      const tab = e.target.closest('.tab');
+      if (!tab) return;
+      document.querySelectorAll('#editorTabs .tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('#editorModal .tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelector('#editorModal .tab-pane[data-pane="' + tab.dataset.tab + '"]').classList.add('active');
+    });
+    $('btnSaveAgent').onclick = saveAgent;
+    $('btnDeleteAgent').onclick = deleteAgent;
+    $('btnAddMem').onclick = addMemory;
+    $('btnAddKb').onclick = addKnowledge;
+    $('eUseCustom').onchange = () => { $('eCustom').disabled = !$('eUseCustom').checked; };
+    SLIDER_IDS.forEach(([id, vid]) => {
+      $(id).addEventListener('input', () => { $(vid).textContent = $(id).value; });
+    });
+
+    // settings
+    $('btnTest').onclick = testConnection;
+    $('btnSaveSettings').onclick = saveSettings;
+
+    // memory/kb list delegation
+    $('memList').addEventListener('click', onMemListClick);
+    $('kbList').addEventListener('click', onKbListClick);
+
+    // model datalist suggestions
+    document.querySelector('#editorModal').addEventListener('click', async e => {
+      if (e.target.closest('[data-pane="model"]')) {
+        try { fillModelSuggest('modelSuggest'); } catch (e) {}
+      }
+    });
+  }
+
+  function autoGrow(e) {
+    e.target.style.height = 'auto';
+    e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
+  }
+
+  function updateApiStatus() {
+    const el = $('apiStatus');
+    if (state.config && state.config.apiKey) {
+      el.textContent = 'API 已配置';
+      el.className = 'api-status ok';
+    } else {
+      el.textContent = '未配置 API';
+      el.className = 'api-status err';
+    }
+  }
+
+  /* ---------- agents ---------- */
+  function renderAgentList() {
+    const ul = $('agentList');
+    ul.innerHTML = '';
+    state.agents.forEach(a => {
+      const li = document.createElement('li');
+      li.className = 'agent-item' + (a.id === state.currentAgentId ? ' active' : '');
+      li.innerHTML = '<span class="avatar" style="background:none">' + esc(a.avatar || '🤖') + '</span><span class="ai-name">' + esc(a.name) + '</span>';
+      li.onclick = () => selectAgent(a.id);
+      ul.appendChild(li);
+    });
+  }
+
+  function selectAgent(id) {
+    state.currentAgentId = id;
+    const agent = state.agents.find(a => a.id === id);
+    if (!agent) return;
+    renderAgentList();
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      $('sidebar').classList.remove('open');
+      $('sidebarBackdrop').classList.add('hidden');
+    }
+    $('chatAvatar').textContent = agent.avatar || '🤖';
+    $('chatName').textContent = agent.name;
+    $('chatDesc').textContent = agent.description || '';
+    $('chatView').classList.remove('hidden');
+    $('emptyView').classList.add('hidden');
+    const history = loadHistory(id);
+    renderMessages(history);
+  }
+
+  /* ---------- chat ---------- */
+  function loadHistory(id) {
+    try { return JSON.parse(localStorage.getItem(storeKey(id))) || []; } catch (e) { return []; }
+  }
+  function saveHistory() {
+    const history = [];
+    document.querySelectorAll('#messages .msg').forEach(m => {
+      const role = m.classList.contains('user') ? 'user' : 'assistant';
+      const bubble = m.querySelector('.bubble');
+      if (bubble) history.push({ role, content: bubble.textContent });
+    });
+    localStorage.setItem(storeKey(state.currentAgentId), JSON.stringify(history));
+  }
+
+  function renderMessages(history) {
+    const box = $('messages');
+    box.innerHTML = '';
+    history.forEach(m => appendMsg(m.role, m.content, false));
+    scrollBottom();
+  }
+
+  function appendMsg(role, content, save) {
+    const box = $('messages');
+    const div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'user' : 'assistant');
+    const avatar = role === 'user' ? '🙂' : (state.agents.find(a => a.id === state.currentAgentId)?.avatar || '🤖');
+    div.innerHTML = '<span class="mini-avatar">' + esc(avatar) + '</span><div class="bubble"></div>';
+    div.querySelector('.bubble').textContent = content;
+    box.appendChild(div);
+    scrollBottom();
+    if (save) saveHistory();
+    return div;
+  }
+
+  function scrollBottom() {
+    const box = $('messages');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendPending() {
+    const box = $('messages');
+    const div = document.createElement('div');
+    div.className = 'msg assistant pending';
+    div.innerHTML = '<span class="mini-avatar">' + esc(state.agents.find(a => a.id === state.currentAgentId)?.avatar || '🤖') + '</span><div class="bubble">正在思考...</div>';
+    box.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+
+  async function sendMessage() {
+    if (state.isSending || !state.currentAgentId) return;
+    const input = $('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    const history = loadHistory(state.currentAgentId);
+    appendMsg('user', text, true);
+    input.value = '';
+    autoGrow({ target: input });
+
+    state.isSending = true;
+    $('btnSend').disabled = true;
+    $('btnSend').textContent = '...';
+    const pending = appendPending();
+    let reply = '';
+    const memNotes = [];
+
+    const agent = state.agents.find(a => a.id === state.currentAgentId);
+
+    try {
+      const resp = await fetch('/api/agents/' + state.currentAgentId + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history })
+      });
+      if (!resp.ok) {
+        const j = await resp.json().catch(() => ({}));
+        throw new Error(j.error || ('请求失败 ' + resp.status));
+      }
+      if (!resp.body) throw new Error('响应无流');
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split('\n\n');
+        buf = blocks.pop();
+        for (const block of blocks) {
+          let ev = 'message', data = '';
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim();
+            else if (line.startsWith('data:')) data += line.slice(5).trim();
+          }
+          if (!data) continue;
+          let obj;
+          try { obj = JSON.parse(data); } catch (e) { continue; }
+          if (ev === 'token') {
+            reply += obj.text;
+            pending.querySelector('.bubble').textContent = reply;
+            pending.classList.remove('pending');
+            scrollBottom();
+          } else if (ev === 'memory') {
+            memNotes.push(obj.text);
+          } else if (ev === 'error') {
+            throw new Error(obj.message || '未知错误');
+          }
+        }
+      }
+    } catch (e) {
+      pending.querySelector('.bubble').textContent = '⚠️ ' + e.message;
+    } finally {
+      state.isSending = false;
+      $('btnSend').disabled = false;
+      $('btnSend').textContent = '发送';
+    }
+
+    // finalize message
+    if (!reply) {
+      pending.classList.add('pending');
+    } else {
+      pending.querySelector('.bubble').textContent = reply;
+    }
+    saveHistory();
+    if (memNotes.length) {
+      const note = document.createElement('div');
+      note.className = 'mem-note';
+      note.textContent = '🧠 记住了 ' + memNotes.length + ' 条新记忆';
+      note.onclick = () => { openEditor(state.agents.find(a => a.id === state.currentAgentId)); goToTab('memory'); };
+      note.style.cursor = 'pointer';
+      $('messages').appendChild(note);
+      scrollBottom();
+    }
+  }
+
+  /* ---------- editor ---------- */
+  function goToTab(name) {
+    const tab = document.querySelector('#editorTabs .tab[data-tab="' + name + '"]');
+    if (tab) tab.click();
+  }
+
+  function openEditor(agent) {
+    if (agent) {
+      state.editing = JSON.parse(JSON.stringify(agent));
+      $('editorTitle').textContent = '编辑智能体';
+      $('btnDeleteAgent').classList.remove('hidden');
+    } else {
+      state.editing = {
+        id: null,
+        name: '',
+        avatar: '🤖',
+        description: '',
+        personality: { template: 'assistant', traits: '', speechStyle: '', goals: '', background: '', rules: '', extra: '', customSystemPrompt: '', sliders: { creativity: 0.5, verbosity: 0.5, formality: 0.4, empathy: 0.6, humor: 0.4, proactiveness: 0.5 } },
+        memory: { enabled: true, autoExtract: true, maxContextMessages: 20, maxMemoriesInContext: 6, recallThreshold: 0.2 },
+        knowledge: [],
+        model: '',
+        temperature: 0.7,
+        maxTokens: 2048
+      };
+      $('editorTitle').textContent = '新建智能体';
+      $('btnDeleteAgent').classList.add('hidden');
+    }
+    fillEditor(state.editing);
+    $('editorModal').classList.remove('hidden');
+    goToTab('basic');
+  }
+
+  function fillEditor(a) {
+    $('eName').value = a.name || '';
+    $('eAvatar').value = a.avatar || '';
+    $('eDesc').value = a.description || '';
+    const p = a.personality || {};
+    $('eTemplate').value = p.template || 'assistant';
+    const s = p.sliders || {};
+    SLIDER_IDS.forEach(([id, vid]) => {
+      $(id).value = s[id.slice(1)] ?? 0.5;
+      $(vid).textContent = $(id).value;
+    });
+    $('eTraits').value = p.traits || '';
+    $('eSpeech').value = p.speechStyle || '';
+    $('eGoals').value = p.goals || '';
+    $('eBackground').value = p.background || '';
+    $('eRules').value = p.rules || '';
+    $('eExtra').value = p.extra || '';
+    $('eUseCustom').checked = !!(p.customSystemPrompt && p.customSystemPrompt.trim());
+    $('eCustom').value = p.customSystemPrompt || '';
+    $('eCustom').disabled = !$('eUseCustom').checked;
+    const m = a.memory || {};
+    $('eMemEnabled').checked = m.enabled !== false;
+    $('eAutoExtract').checked = m.autoExtract !== false;
+    $('eMaxCtx').value = m.maxContextMessages ?? 20;
+    $('eMaxRecall').value = m.maxMemoriesInContext ?? 6;
+    $('eRecallThr').value = m.recallThreshold ?? 0.2;
+    $('eModel').value = a.model || '';
+    $('eTemp').value = a.temperature ?? 0.7;
+    $('eMaxTokens').value = a.maxTokens || 2048;
+    renderMemories();
+    renderKnowledge();
+    fillModelSuggest('modelSuggest');
+  }
+
+  function collectEditor() {
+    const e = state.editing;
+    e.name = $('eName').value.trim() || '未命名智能体';
+    e.avatar = $('eAvatar').value.trim() || '🤖';
+    e.description = $('eDesc').value.trim();
+    e.personality.template = $('eTemplate').value;
+    const s = e.personality.sliders;
+    SLIDER_IDS.forEach(([id]) => { s[id.slice(1)] = parseFloat($(id).value); });
+    e.personality.traits = $('eTraits').value;
+    e.personality.speechStyle = $('eSpeech').value;
+    e.personality.goals = $('eGoals').value;
+    e.personality.background = $('eBackground').value;
+    e.personality.rules = $('eRules').value;
+    e.personality.extra = $('eExtra').value;
+    e.personality.customSystemPrompt = $('eUseCustom').checked ? $('eCustom').value : '';
+    e.memory.enabled = $('eMemEnabled').checked;
+    e.memory.autoExtract = $('eAutoExtract').checked;
+    e.memory.maxContextMessages = parseInt($('eMaxCtx').value) || 20;
+    e.memory.maxMemoriesInContext = parseInt($('eMaxRecall').value) || 6;
+    e.memory.recallThreshold = parseFloat($('eRecallThr').value) || 0.2;
+    e.model = $('eModel').value.trim();
+    e.temperature = parseFloat($('eTemp').value) || 0.7;
+    e.maxTokens = parseInt($('eMaxTokens').value) || 2048;
+    return e;
+  }
+
+  async function saveAgent() {
+    const data = collectEditor();
+    try {
+      let saved;
+      if (data.id) {
+        saved = await api('/api/agents/' + data.id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+      } else {
+        saved = await api('/api/agents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+      }
+      state.agents = await api('/api/agents');
+      renderAgentList();
+      $('editorModal').classList.add('hidden');
+      selectAgent(saved.id);
+    } catch (e) {
+      alert('保存失败：' + e.message);
+    }
+  }
+
+  async function deleteAgent() {
+    if (!state.editing || !state.editing.id) return;
+    if (!confirm('确定删除智能体「' + state.editing.name + '」？其记忆也会一并删除。')) return;
+    try {
+      await api('/api/agents/' + state.editing.id, { method: 'DELETE' });
+      localStorage.removeItem(storeKey(state.editing.id));
+      state.agents = await api('/api/agents');
+      $('editorModal').classList.add('hidden');
+      if (state.agents.length) selectAgent(state.agents[0].id);
+      else { state.currentAgentId = null; $('chatView').classList.add('hidden'); $('emptyView').classList.remove('hidden'); renderAgentList(); }
+    } catch (e) {
+      alert('删除失败：' + e.message);
+    }
+  }
+
+  /* ---------- memory ---------- */
+  async function renderMemories() {
+    $('memList').innerHTML = '';
+    if (!state.editing || !state.editing.id) {
+      $('memCount').textContent = '（保存后可用）';
+      return;
+    }
+    try {
+      const { memories } = await api('/api/agents/' + state.editing.id + '/memories');
+      $('memCount').textContent = memories.length ? ('共 ' + memories.length + ' 条') : '';
+      memories.forEach(m => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span class="item-text">' + esc(m.text) + '</span><button class="del" data-id="' + m.id + '">×</button>';
+        $('memList').appendChild(li);
+      });
+    } catch (e) {}
+  }
+
+  async function addMemory() {
+    const text = $('eNewMem').value.trim();
+    if (!text) return;
+    try {
+      await api('/api/agents/' + state.editing.id + '/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      $('eNewMem').value = '';
+      renderMemories();
+    } catch (e) { alert('添加失败：' + e.message); }
+  }
+
+  async function onMemListClick(e) {
+    const del = e.target.closest('.del');
+    if (!del) return;
+    const id = del.dataset.id;
+    if (!confirm('删除这条记忆？')) return;
+    try {
+      await api('/api/agents/' + state.editing.id + '/memories/' + id, { method: 'DELETE' });
+      renderMemories();
+    } catch (err) { alert('删除失败：' + err.message); }
+  }
+
+  /* ---------- knowledge ---------- */
+  function renderKnowledge() {
+    const ul = $('kbList');
+    ul.innerHTML = '';
+    (state.editing.knowledge || []).forEach((k, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="item-text"><b>' + esc(k.title || ('资料 ' + (i + 1))) + '</b><br>' + esc((k.content || '').slice(0, 120)) + (k.content && k.content.length > 120 ? '...' : '') + '</span>' +
+        '<button class="edit" data-i="' + i + '">编辑</button><button class="del" data-i="' + i + '">×</button>';
+      ul.appendChild(li);
+    });
+  }
+
+  function addKnowledge() {
+    const title = $('eNewKbTitle').value.trim();
+    const content = $('eNewKbContent').value.trim();
+    if (!content) { alert('请输入知识内容'); return; }
+    state.editing.knowledge.push({ title, content });
+    $('eNewKbTitle').value = '';
+    $('eNewKbContent').value = '';
+    renderKnowledge();
+  }
+
+  function onKbListClick(e) {
+    const del = e.target.closest('.del');
+    const edit = e.target.closest('.edit');
+    if (del) {
+      state.editing.knowledge.splice(parseInt(del.dataset.i), 1);
+      renderKnowledge();
+    } else if (edit) {
+      const k = state.editing.knowledge[parseInt(edit.dataset.i)];
+      const title = prompt('标题：', k.title);
+      if (title === null) return;
+      const content = prompt('内容：', k.content);
+      if (content === null) return;
+      k.title = title;
+      k.content = content;
+      renderKnowledge();
+    }
+  }
+
+  /* ---------- settings ---------- */
+  async function openSettings() {
+    try {
+      state.config = await api('/api/config');
+    } catch (e) {}
+    const c = state.config || {};
+    $('sBaseUrl').value = c.baseUrl || 'https://api.openai.com/v1';
+    $('sApiKey').value = c.apiKey || '';
+    $('sDefaultModel').value = c.defaultModel || '';
+    $('sEmbedding').value = c.embeddingModel || '';
+    $('testResult').textContent = '';
+    $('settingsModal').classList.remove('hidden');
+    fillModelSuggest('sModelSuggest');
+  }
+
+  async function testConnection() {
+    const btn = $('btnTest');
+    btn.disabled = true;
+    $('testResult').textContent = '测试中...';
+    try {
+      const data = await api('/api/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl: $('sBaseUrl').value, apiKey: $('sApiKey').value })
+      });
+      $('testResult').textContent = '✅ 连接成功，' + (data.models || []).length + ' 个模型';
+      fillModelSuggest('sModelSuggest', data.models);
+      if (data.models && data.models.length && !$('sDefaultModel').value) {
+        const pref = data.models.find(m => /gpt-4o-mini|deepseek-chat|qwen/.test(m));
+        $('sDefaultModel').value = pref || data.models[0];
+      }
+    } catch (e) {
+      $('testResult').textContent = '❌ ' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function saveSettings() {
+    try {
+      await api('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          baseUrl: $('sBaseUrl').value,
+          apiKey: $('sApiKey').value,
+          defaultModel: $('sDefaultModel').value,
+          embeddingModel: $('sEmbedding').value
+        })
+      });
+      state.config = await api('/api/config');
+      updateApiStatus();
+      $('settingsModal').classList.add('hidden');
+    } catch (e) {
+      alert('保存失败：' + e.message);
+    }
+  }
+
+  async function fillModelSuggest(listId, models) {
+    const el = $(listId);
+    if (!el) return;
+    el.innerHTML = '';
+    let list = models;
+    if (!list) {
+      try { const d = await api('/api/models'); list = d.models; } catch (e) { return; }
+    }
+    list.slice(0, 60).forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      el.appendChild(opt);
+    });
+  }
+
+  init();
+})();

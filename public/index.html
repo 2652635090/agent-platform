@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能体平台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <button id="btnMenu" class="btn small menu-btn" title="智能体列表">☰</button>
+  <div class="brand"><span class="brand-ico">🤖</span> 智能体平台</div>
+  <div class="topbar-actions">
+    <span id="apiStatus" class="api-status">未配置 API</span>
+    <button id="btnSettings" class="btn">⚙️ 设置</button>
+  </div>
+</header>
+<div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+<div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-head">
+      <span>我的智能体</span>
+      <button id="btnNewAgent" class="btn small primary">＋ 新建</button>
+    </div>
+    <ul id="agentList" class="agent-list"></ul>
+    <div class="sidebar-foot">记忆 · 人格 · 知识库 · 全部本地存储</div>
+  </aside>
+
+  <main class="main">
+    <div id="chatView" class="chat-view hidden">
+      <div class="chat-head">
+        <span id="chatAvatar" class="avatar"></span>
+        <div class="chat-head-info">
+          <div id="chatName" class="chat-name"></div>
+          <div id="chatDesc" class="chat-desc"></div>
+        </div>
+        <div class="chat-head-actions">
+          <button id="btnEditAgent" class="btn small">✏️ 编辑</button>
+          <button id="btnClearChat" class="btn small danger">清空对话</button>
+        </div>
+      </div>
+      <div id="messages" class="messages"></div>
+      <div class="input-area">
+        <textarea id="chatInput" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+        <button id="btnSend" class="btn primary">发送</button>
+      </div>
+    </div>
+    <div id="emptyView" class="empty-view">
+      <div class="empty-icon">🤖</div>
+      <p>选择左侧智能体开始对话，<br>或点击「新建」打造属于你的智能体。</p>
+    </div>
+  </main>
+</div>
+
+<!-- 智能体编辑器 -->
+<div id="editorModal" class="modal-mask hidden">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3 id="editorTitle">新建智能体</h3>
+      <button class="modal-close" data-close="editorModal">×</button>
+    </div>
+    <div class="tabbar" id="editorTabs">
+      <button class="tab active" data-tab="basic">基本信息</button>
+      <button class="tab" data-tab="persona">人格系统</button>
+      <button class="tab" data-tab="memory">记忆系统</button>
+      <button class="tab" data-tab="knowledge">知识库</button>
+      <button class="tab" data-tab="model">模型参数</button>
+    </div>
+    <div class="modal-body">
+      <!-- 基本信息 -->
+      <div class="tab-pane active" data-pane="basic">
+        <label>名称 <input id="eName" type="text" placeholder="智能体名称"></label>
+        <label>头像（Emoji） <input id="eAvatar" type="text" placeholder="🤖" class="input-short"></label>
+        <label>简介 <textarea id="eDesc" rows="2" placeholder="一句话介绍这个智能体"></textarea></label>
+      </div>
+      <!-- 人格 -->
+      <div class="tab-pane" data-pane="persona">
+        <label>人格预设
+          <select id="eTemplate">
+            <option value="assistant">通用助理</option>
+            <option value="friend">知心朋友</option>
+            <option value="mentor">资深导师</option>
+            <option value="creative">创意伙伴</option>
+            <option value="rational">冷静理性分析者</option>
+            <option value="humor">幽默风趣聊天者</option>
+          </select>
+        </label>
+        <div class="sliders">
+          <label>创造力 <input type="range" id="eCreativity" min="0" max="1" step="0.05" value="0.5"> <span id="eCreativityV">0.5</span></label>
+          <label>详细程度 <input type="range" id="eVerbosity" min="0" max="1" step="0.05" value="0.5"> <span id="eVerbosityV">0.5</span></label>
+          <label>正式程度 <input type="range" id="eFormality" min="0" max="1" step="0.05" value="0.4"> <span id="eFormalityV">0.4</span></label>
+          <label>共情能力 <input type="range" id="eEmpathy" min="0" max="1" step="0.05" value="0.6"> <span id="eEmpathyV">0.6</span></label>
+          <label>幽默感 <input type="range" id="eHumor" min="0" max="1" step="0.05" value="0.4"> <span id="eHumorV">0.4</span></label>
+          <label>主动性 <input type="range" id="eProact" min="0" max="1" step="0.05" value="0.5"> <span id="eProactV">0.5</span></label>
+        </div>
+        <label>性格特点 <textarea id="eTraits" rows="2" placeholder="例如：乐观开朗、对技术充满热情、乐于助人"></textarea></label>
+        <label>说话风格 <textarea id="eSpeech" rows="2" placeholder="例如：简短有力，喜欢用比喻，偶尔用网络用语"></textarea></label>
+        <label>职责与目标 <textarea id="eGoals" rows="2" placeholder="这个智能体的职责是什么？"></textarea></label>
+        <label>背景故事 <textarea id="eBackground" rows="2" placeholder="给智能体一个人设背景"></textarea></label>
+        <label>额外规则 <textarea id="eRules" rows="2" placeholder="必须遵守的行为规则，例如：永远用中文回答"></textarea></label>
+        <label>补充说明 <textarea id="eExtra" rows="2" placeholder="其它需要补充的设定"></textarea></label>
+        <label class="checkbox"><input type="checkbox" id="eUseCustom"> 使用自定义系统提示词（完全覆盖上面设置）</label>
+        <label>自定义系统提示词 <textarea id="eCustom" rows="4" placeholder="输入完整的系统提示词"></textarea></label>
+      </div>
+      <!-- 记忆 -->
+      <div class="tab-pane" data-pane="memory">
+        <label class="checkbox"><input type="checkbox" id="eMemEnabled"> 启用长期记忆</label>
+        <label class="checkbox"><input type="checkbox" id="eAutoExtract"> 自动从对话中提取记忆</label>
+        <div class="row">
+          <label>上下文保留条数 <input id="eMaxCtx" type="number" min="2" max="100" value="20"></label>
+          <label>每次召回记忆数 <input id="eMaxRecall" type="number" min="1" max="20" value="6"></label>
+          <label>召回阈值(0~1) <input id="eRecallThr" type="number" min="0" max="1" step="0.05" value="0.2"></label>
+        </div>
+        <div class="sub-head">长期记忆 <span id="memCount" class="muted"></span></div>
+        <ul id="memList" class="item-list"></ul>
+        <div class="inline-row">
+          <input id="eNewMem" type="text" placeholder="输入要记住的内容...">
+          <button id="btnAddMem" class="btn small primary">添加记忆</button>
+        </div>
+      </div>
+      <!-- 知识库 -->
+      <div class="tab-pane" data-pane="knowledge">
+        <div class="sub-head">知识库资料（回答时自动检索引用）</div>
+        <ul id="kbList" class="item-list"></ul>
+        <div class="inline-row">
+          <input id="eNewKbTitle" type="text" placeholder="标题（可选）">
+        </div>
+        <textarea id="eNewKbContent" rows="3" placeholder="粘贴知识内容..."></textarea>
+        <button id="btnAddKb" class="btn small primary">添加资料</button>
+      </div>
+      <!-- 模型 -->
+      <div class="tab-pane" data-pane="model">
+        <label>模型名称 <input id="eModel" type="text" placeholder="留空使用默认模型" list="modelSuggest"></label>
+        <datalist id="modelSuggest"></datalist>
+        <label>温度 (0~2) <input id="eTemp" type="number" min="0" max="2" step="0.05" value="0.7"></label>
+        <label>最大输出 Token <input id="eMaxTokens" type="number" min="100" max="128000" value="2048"></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnDeleteAgent" class="btn danger left hidden">删除智能体</button>
+      <span class="flex-spacer"></span>
+      <button class="btn" data-close="editorModal">取消</button>
+      <button id="btnSaveAgent" class="btn primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- API 设置 -->
+<div id="settingsModal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>API 设置</h3>
+      <button class="modal-close" data-close="settingsModal">×</button>
+    </div>
+    <div class="modal-body">
+      <label>API Base URL <input id="sBaseUrl" type="text" placeholder="https://api.openai.com/v1"></label>
+      <label>API Key <input id="sApiKey" type="password" placeholder="sk-..."></label>
+      <label>默认模型 <input id="sDefaultModel" type="text" placeholder="gpt-4o-mini" list="sModelSuggest"></label>
+      <datalist id="sModelSuggest"></datalist>
+      <label>Embedding 模型 <input id="sEmbedding" type="text" placeholder="text-embedding-3-small"></label>
+      <div class="inline-row">
+        <button id="btnTest" class="btn">测试连接并获取模型</button>
+        <span id="testResult" class="muted"></span>
+      </div>
+      <p class="hint">兼容 OpenAI / DeepSeek / Moonshot / 智谱 等所有 OpenAI 格式接口。Key 只保存在本机 <code>data/config.json</code>。</p>
+    </div>
+    <div class="modal-foot">
+      <span class="flex-spacer"></span>
+      <button class="btn" data-close="settingsModal">取消</button>
+      <button id="btnSaveSettings" class="btn primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
